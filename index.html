@@ -6273,7 +6273,7 @@ function vDocMFicha(){
     docsFilt.forEach(d => {
       const st = d.status || 'Pendente';
       const corSt = st==='Aprovado'?'ok':st==='Reprovado'?'bad':st==='Enviado'?'warn':st==='Não se aplica'?'':'';
-      const arq = d.arquivoId ? `<a href="#" data-act="baixar" data-fid="${esc(d.arquivoId)}">${esc(d.arquivoNome||'Ver arquivo')}</a>` : '—';
+      const arq = d.arquivoId ? `<a href="#" data-act="baixar" data-id="${esc(d.arquivoId)}">${esc(d.arquivoNome||'Ver arquivo')}</a>` : '—';
       let acoes = '';
       if(st === 'Enviado' && pode){
         acoes = `<button class="btn sm ok" data-act="docm-aprovar" data-id="${esc(d.id)}">Aprovar</button> <button class="btn sm bad" data-act="docm-reprovar" data-id="${esc(d.id)}">Reprovar</button>`;
