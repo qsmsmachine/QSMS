@@ -5849,7 +5849,7 @@ MOD.DocsMensais = {nome:'Documentos mensais', sing:'documento mensal', semFiltro
   padrao:() => ({obra:F.obra, mes:hojeISO().slice(0,7), status:'Pendente'})
 };
 
-let DOCM_SUB = 'painel', DOCM_JANELA = '', DOCM_JANELA_EMP = {}, DOCM_ITENS = null;
+let DOCM_SUB = 'painel', DOCM_JANELA = '', DOCM_JANELA_EMP = {}, DOCM_ITENS = null, DOCM_FICHA = null, DOCM_MES_FILTRO = '';
 async function docmCarregarJanela(){
   if(DOCM_JANELA !== '' || Object.keys(DOCM_JANELA_EMP).length) return;
   try { const r = await api('docmJanelaGet'); DOCM_JANELA = r.mes || ''; DOCM_JANELA_EMP = r.porEmpresa || {}; } catch(e){}
@@ -5885,14 +5885,14 @@ function docmEditorItensHtml(){
 
 function vDocMensal(){
   docmCarregarJanela(); docmCarregarItens();
+  if(DOCM_FICHA) return vDocMFicha();
   const obras = selObras();
-  const tabs = [['painel','Painel'],['empresas','Empresas e terceiros'],['cobrar','Cobrar documentos'],['analisar','Analisar documentos']];
+  const tabs = [['painel','Painel'],['empresas','Empresas'],['cobrar','Cobrar documentos']];
   const abas = tabs.map(t => `<a data-act="docm-sub" data-s="${t[0]}" class="st-b ${DOCM_SUB===t[0]?'on':''}">${t[1]}</a>`).join('');
   let corpo = '';
   if(DOCM_SUB === 'painel') corpo = vDocMPainel(obras);
-  else if(DOCM_SUB === 'empresas') corpo = vDocMEmpresas(obras);
+  else if(DOCM_SUB === 'empresas') corpo = vDocMEmpLista(obras);
   else if(DOCM_SUB === 'cobrar') corpo = vDocMCobrar(obras);
-  else if(DOCM_SUB === 'analisar') corpo = vDocMAnalisar(obras);
   return `<h2>Documentação mensal</h2>${filtroBar()}<div class="sub-tabs" style="margin:10px 0">${abas}</div>${corpo}`;
 }
 
@@ -5950,23 +5950,125 @@ function vDocMPainel(obras){
   ${docmEditorItensHtml()}`;
 }
 
-function vDocMEmpresas(obras){
-  const emps = (DB.Empresas||[]).filter(e => obras.indexOf(e.obra)>=0).sort((a,b) => a.obra.localeCompare(b.obra) || a.nome.localeCompare(b.nome));
-  const tercs = (DB.Terceiros||[]).filter(x => obras.indexOf(x.obra)>=0);
-  let html = '<div class="nota">Empresas terceiras cadastradas e seus colaboradores, separados por ativos e desmobilizados.</div>';
-  if(!emps.length) return html + '<p class="vazio">Nenhuma empresa cadastrada.</p>';
+function vDocMEmpLista(obras){
+  const emps = (DB.Empresas||[]).filter(e => e.status==='Ativa' && obras.indexOf(e.obra)>=0).sort((a,b) => a.obra.localeCompare(b.obra) || a.nome.localeCompare(b.nome));
+  const docs = DB.DocsMensais||[];
+  let html = `<div class="nota">Clique em <b>Abrir ficha</b> para analisar os documentos mensais da empresa, aprovar, reprovar ou excluir documentos.</div>`;
+  if(!emps.length) return html + '<p class="vazio">Nenhuma empresa ativa. Cadastre empresas na aba Terceiros.</p>';
+  html += `<table class="crud"><thead><tr><th>Obra</th><th>Empresa</th><th>E-mail</th><th>Mês ref.</th><th>Docs</th><th>Aprov.</th><th>Enviados</th><th>Pend.</th><th>%</th><th></th></tr></thead><tbody>`;
   emps.forEach(e => {
-    const t = tercs.filter(x => x.empresa === e.nome && x.obra === e.obra);
-    const ativos = t.filter(x => x.situacaoObra !== 'Desmobilizado');
-    const inativos = t.filter(x => x.situacaoObra === 'Desmobilizado');
-    html += `<details class="card" style="margin-bottom:8px"><summary style="cursor:pointer"><b>${esc(e.nome)}</b> — ${esc(e.obra)} ${chip(e.status, e.status==='Ativa'?'ok':'')} ${chip(ativos.length + ' ativo(s)', 'info')} ${inativos.length ? chip(inativos.length + ' desmobilizado(s)', '') : ''}</summary>
-    <div style="padding:8px 12px">
-      <p style="margin:0 0 8px"><b>CNPJ:</b> ${esc(e.cnpj||'—')} · <b>Escopo:</b> ${esc(e.escopo||'—')} · <b>Contato:</b> ${esc(e.contato||'—')} · <b>E-mail:</b> ${esc(e.email||'—')}</p>
-      ${ativos.length ? `<h4 style="margin:8px 0 4px">✅ Ativos (${ativos.length})</h4><table class="crud"><thead><tr><th>Nome</th><th>Função</th><th>Mobilização</th></tr></thead><tbody>${ativos.map(x => `<tr><td>${esc(x.nome)}</td><td>${esc(x.funcao||'—')}</td><td>${esc(brData(x.mobilizacao))}</td></tr>`).join('')}</tbody></table>` : '<p class="cont">Nenhum trabalhador ativo.</p>'}
-      ${inativos.length ? `<h4 style="margin:12px 0 4px">⛔ Desmobilizados (${inativos.length})</h4><table class="crud"><thead><tr><th>Nome</th><th>Função</th><th>Desmobilização</th></tr></thead><tbody>${inativos.map(x => `<tr><td>${esc(x.nome)}</td><td>${esc(x.funcao||'—')}</td><td>${esc(brData(x.desmobilizacao))}</td></tr>`).join('')}</tbody></table>` : ''}
-    </div></details>`;
+    const mr = docmMesRefEmp(e.id);
+    const edocs = docs.filter(d => d.empresaId === e.id && d.mes === mr);
+    const t = edocs.length, ap = edocs.filter(d => d.status==='Aprovado').length;
+    const na = edocs.filter(d => d.status==='Não se aplica').length;
+    const en = edocs.filter(d => d.status==='Enviado').length;
+    const pe = edocs.filter(d => d.status==='Pendente' || !d.status).length;
+    const rp = edocs.filter(d => d.status==='Reprovado').length;
+    const okN = ap + na, pc = t ? Math.round(okN / t * 100) : 0;
+    html += `<tr><td>${esc(e.obra)}</td><td><b>${esc(e.nome)}</b></td><td>${esc(e.email||'—')}</td>
+      <td>${nomeMes(mr)}</td><td>${t || '—'}</td><td>${ap}${na ? '+'+na+'N/A' : ''}</td>
+      <td>${en}${rp ? ' <span style="color:var(--bad)">'+rp+' repr.</span>' : ''}</td><td>${pe}</td>
+      <td>${t ? chip(pc + '%', pc === 100 ? 'ok' : pc >= 70 ? 'warn' : 'bad') : '—'}</td>
+      <td><button class="btn sm" data-act="docm-ficha" data-id="${esc(e.id)}">Abrir ficha</button></td></tr>`;
   });
+  html += '</tbody></table>';
   return html;
+}
+
+function vDocMFicha(){
+  const eid = DOCM_FICHA;
+  const e = (DB.Empresas||[]).find(x => x.id === eid);
+  if(!e){ DOCM_FICHA = null; return vDocMensal(); }
+  const pode = podeMod('DocsMensais');
+  const docs = (DB.DocsMensais||[]).filter(d => d.empresaId === eid);
+  const meses = [...new Set(docs.map(d => d.mes))].sort().reverse();
+  const mesRef = docmMesRefEmp(eid);
+  const mesSel = DOCM_MES_FILTRO || '';
+
+  // filtrar por mês se selecionado
+  const docsFilt = mesSel ? docs.filter(d => d.mes === mesSel) : docs;
+  const _catOrd = docmItensNomes();
+  docsFilt.sort((a,b) => String(b.mes).localeCompare(String(a.mes)) || (_catOrd.indexOf(a.categoria) - _catOrd.indexOf(b.categoria)));
+
+  // KPIs do mês de referência
+  const docsRef = docs.filter(d => d.mes === mesRef);
+  const tRef = docsRef.length, apRef = docsRef.filter(d => d.status==='Aprovado').length;
+  const naRef = docsRef.filter(d => d.status==='Não se aplica').length;
+  const enRef = docsRef.filter(d => d.status==='Enviado').length;
+  const rpRef = docsRef.filter(d => d.status==='Reprovado').length;
+  const peRef = docsRef.filter(d => d.status==='Pendente' || !d.status).length;
+  const okRef = apRef + naRef, pcRef = tRef ? Math.round(okRef / tRef * 100) : 0;
+
+  // filtro de meses
+  const mesOpts = meses.map(m => `<option value="${esc(m)}" ${mesSel === m ? 'selected' : ''}>${nomeMes(m)}</option>`).join('');
+  const filtro = `<div class="toolbar" style="margin-bottom:12px">
+    <label>Filtrar por mês: <select data-act-change="docm-mes-filtro"><option value="">Todos os meses</option>${mesOpts}</select></label>
+  </div>`;
+
+  // tabela de documentos
+  let tabela = '';
+  if(!docsFilt.length){
+    tabela = '<p class="vazio">Nenhum documento mensal encontrado' + (mesSel ? ' para ' + nomeMes(mesSel) : '') + '.</p>';
+  } else {
+    tabela = `<table class="crud"><thead><tr><th>Mês</th><th>Categoria</th><th>Situação</th><th>Enviado em</th><th>Analisado por</th><th>Arquivo</th><th>Ações</th></tr></thead><tbody>`;
+    docsFilt.forEach(d => {
+      const st = d.status || 'Pendente';
+      const corSt = st==='Aprovado'?'ok':st==='Reprovado'?'bad':st==='Enviado'?'warn':st==='Não se aplica'?'':'';
+      const arq = d.arquivoId ? `<a href="#" data-act="baixar" data-fid="${esc(d.arquivoId)}">${esc(d.arquivoNome||'Ver arquivo')}</a>` : '—';
+      let acoes = '';
+      if(st === 'Enviado' && pode){
+        acoes = `<button class="btn sm ok" data-act="docm-aprovar" data-id="${esc(d.id)}">Aprovar</button> <button class="btn sm bad" data-act="docm-reprovar" data-id="${esc(d.id)}">Reprovar</button>`;
+      }
+      if(pode){
+        acoes += ` <button class="btn ghost sm" data-act="docm-excluir" data-id="${esc(d.id)}" style="color:var(--bad)">Excluir</button>`;
+      }
+      tabela += `<tr><td>${nomeMes(d.mes)}</td><td><b>${esc(d.categoria)}</b>${st==='Não se aplica' && d.justificativa ? '<br><small style="color:#888">'+esc(d.justificativa)+'</small>' : ''}${st==='Reprovado' && d.justificativa ? '<br><small style="color:var(--bad)">Motivo: '+esc(d.justificativa)+'</small>' : ''}</td>
+        <td>${chip(st, corSt)}</td><td>${esc(brData(d.dataEnvio))}</td><td>${esc(d.analisadoPor||'—')}</td><td>${arq}</td><td style="white-space:nowrap">${acoes}</td></tr>`;
+    });
+    tabela += '</tbody></table>';
+  }
+
+  // observações / chat
+  const obsHist = (docs.filter(d => d.observacoes && d.observacoes.length).length > 0) || docs.some(d => d.obs);
+  let obsHtml = `<div class="card" style="margin-top:16px"><h3 style="margin:0 0 8px">💬 Observações</h3>`;
+  // buscar obs globais da empresa
+  const obsAll = [];
+  docs.forEach(d => {
+    if(d.observacoes && Array.isArray(d.observacoes)) d.observacoes.forEach(o => obsAll.push({...o, docCat:d.categoria, docMes:d.mes}));
+    if(d.obs) obsAll.push({autor:d.obsPor||'Empresa', data:d.obsEm||d.dataEnvio, texto:d.obs, docCat:d.categoria, docMes:d.mes});
+  });
+  obsAll.sort((a,b) => String(a.data||'').localeCompare(String(b.data||'')));
+  if(obsAll.length){
+    obsHtml += `<div style="max-height:300px;overflow-y:auto;border:1px solid #e0e0e0;border-radius:8px;padding:8px;margin-bottom:8px;background:#fafafa">`;
+    obsAll.forEach(o => {
+      const isEmp = !o.autor || o.autor === 'Empresa' || o.autor === e.nome;
+      obsHtml += `<div style="margin-bottom:6px;padding:8px;border-radius:8px;background:${isEmp ? '#e3f2fd' : '#e8f5e9'};max-width:85%${isEmp ? '' : ';margin-left:auto'}">
+        <small style="color:#666"><b>${esc(o.autor||'Empresa')}</b> · ${esc(brData(o.data))}${o.docCat ? ' · '+esc(o.docCat)+' ('+nomeMes(o.docMes)+')' : ''}</small>
+        <div style="margin-top:2px">${esc(o.texto)}</div></div>`;
+    });
+    obsHtml += '</div>';
+  } else {
+    obsHtml += '<p class="cont" style="margin:0 0 8px">Nenhuma observação registrada.</p>';
+  }
+  if(pode){
+    obsHtml += `<div style="display:flex;gap:8px"><input type="text" id="docm-obs-txt" placeholder="Enviar observação para a empresa..." style="flex:1;padding:8px;border:1px solid #ccc;border-radius:8px">
+      <button class="btn sm" data-act="docm-obs-enviar" data-eid="${esc(eid)}">Enviar</button></div>`;
+  }
+  obsHtml += '</div>';
+
+  return `<a class="back" data-act="docm-voltar" style="cursor:pointer">← Voltar para lista</a>
+  <h2 style="margin-top:4px;font-size:1.3rem">${esc(e.nome)}</h2>
+  <p class="cont" style="margin:0 0 12px">${esc(e.obra)} · ${chip(e.status, e.status==='Ativa'?'ok':'')}${e.cnpj ? ' · CNPJ ' + esc(e.cnpj) : ''}${e.email ? ' · ' + esc(e.email) : ''}</p>
+  <div class="kpis" style="margin-bottom:16px">
+    ${kpi('Mês referência', nomeMes(mesRef), '', 'info')}
+    ${kpi('Conformidade', tRef ? pcRef + '%' : '—', (apRef+naRef) + '/' + tRef + ' OK', pcRef === 100 && tRef ? 'ok' : pcRef >= 70 ? 'warn' : 'bad')}
+    ${kpi('Enviados p/ análise', enRef, rpRef ? rpRef + ' reprovado(s)' : '', enRef ? 'warn' : 'info')}
+    ${kpi('Pendentes', peRef, 'aguardando envio', peRef ? 'bad' : 'ok')}
+    ${kpi('Total meses', meses.length, docs.length + ' documento(s) total', 'info')}
+  </div>
+  ${filtro}
+  <div class="card">${tabela}</div>
+  ${obsHtml}`;
 }
 
 function vDocMCobrar(obras){
@@ -6028,33 +6130,30 @@ async function docmEmailPend(eid, portalUrl){
   } catch(e2){ toast(e2.message, 'bad'); }
 }
 
-function vDocMAnalisar(obras){
-  const _catOrd = docmItensNomes();
-  const docs = (DB.DocsMensais||[]).filter(d => obras.indexOf(d.obra)>=0).sort((a,b) => String(b.mes).localeCompare(String(a.mes)) || a.empresa.localeCompare(b.empresa) || (_catOrd.indexOf(a.categoria) - _catOrd.indexOf(b.categoria)));
-  const enviados = docs.filter(d => d.status === 'Enviado');
-  const outros = docs.filter(d => d.status !== 'Enviado');
-  let html = `<div class="nota">Analise os documentos recebidos das empresas. Documentos com status <b>Enviado</b> aguardam sua análise.</div>`;
-  if(enviados.length){
-    html += `<h3>Aguardando análise (${enviados.length})</h3>
-    <table class="crud"><thead><tr><th>Mês</th><th>Obra</th><th>Empresa</th><th>Categoria</th><th>Enviado em</th><th>Arquivo</th><th>Ações</th></tr></thead><tbody>`;
-    enviados.forEach(d => {
-      html += `<tr><td>${nomeMes(d.mes)}</td><td>${esc(d.obra)}</td><td><b>${esc(d.empresa)}</b></td><td>${esc(d.categoria)}</td><td>${esc(brData(d.dataEnvio))}</td><td>${d.arquivoId ? `<a href="#" data-act="baixar" data-fid="${esc(d.arquivoId)}">${esc(d.arquivoNome||'Baixar')}</a>` : '—'}</td>
-      <td><button class="btn sm ok" data-act="docm-aprovar" data-id="${esc(d.id)}">Aprovar</button> <button class="btn sm bad" data-act="docm-reprovar" data-id="${esc(d.id)}">Reprovar</button></td></tr>`;
-    });
-    html += '</tbody></table>';
-  } else {
-    html += '<p class="vazio">Nenhum documento aguardando análise.</p>';
-  }
-  if(outros.length){
-    html += `<h3>Todos os documentos (${outros.length})</h3>
-    <table class="crud"><thead><tr><th>Mês</th><th>Obra</th><th>Empresa</th><th>Categoria</th><th>Situação</th><th>Enviado em</th><th>Analisado por</th><th></th></tr></thead><tbody>`;
-    outros.forEach(d => {
-      html += `<tr><td>${nomeMes(d.mes)}</td><td>${esc(d.obra)}</td><td><b>${esc(d.empresa)}</b></td><td>${esc(d.categoria)}${d.status==='Não se aplica' && d.justificativa ? `<br><small style="color:#888">${esc(d.justificativa)}</small>` : ''}</td><td>${chip(d.status||'Pendente', d.status==='Aprovado'?'ok':d.status==='Reprovado'?'bad':d.status==='Não se aplica'?'':'warn')}</td><td>${esc(brData(d.dataEnvio))}</td><td>${esc(d.analisadoPor||'—')}</td>
-      <td><button class="btn ghost sm" data-act="editar" data-aba="DocsMensais" data-id="${esc(d.id)}">Editar</button></td></tr>`;
-    });
-    html += '</tbody></table>';
-  }
-  return html;
+async function docmExcluir(id){
+  const d = (DB.DocsMensais||[]).find(x => x.id === id);
+  if(!d) return;
+  if(!confirm(`Excluir o documento "${d.categoria}" de ${d.empresa} (${nomeMes(d.mes)})?`)) return;
+  try {
+    if(FILA_ON){ enfileirar('excluir', {aba:'DocsMensais', id}); render(); return; }
+    await api('excluir', {aba:'DocsMensais', id});
+    toast('Documento excluído.');
+    await recarregarLeve(); render();
+  } catch(e){ toast(e.message, 'bad'); }
+}
+
+async function docmObsEnviar(eid){
+  const inp = document.getElementById('docm-obs-txt');
+  if(!inp) return;
+  const texto = inp.value.trim();
+  if(!texto) return toast('Digite uma observação.', 'warn');
+  try {
+    if(FILA_ON){ enfileirar('salvar', {aba:'DocsMensaisObs', linha:{empresaId:eid, autor:EU.nome, data:hojeISO(), texto}}); inp.value = ''; render(); return; }
+    await api('salvar', {aba:'DocsMensaisObs', linha:{empresaId:eid, autor:EU.nome, data:hojeISO(), texto}});
+    toast('Observação enviada!');
+    inp.value = '';
+    await recarregarLeve(); render();
+  } catch(e){ toast(e.message, 'bad'); }
 }
 
 async function docmAprovar(id){
@@ -6062,7 +6161,7 @@ async function docmAprovar(id){
   if(!d) return;
   if(!confirm(`Aprovar "${d.categoria}" de ${d.empresa}?`)) return;
   d.status = 'Aprovado'; d.dataAnalise = hojeISO(); d.analisadoPor = EU.nome;
-  try { if(FILA_ON){ enfileirar('DocsMensais', d); render(); return; }
+  try { if(FILA_ON){ enfileirar('salvar', {aba:'DocsMensais', linha:d}); render(); return; }
     await api('salvar', {aba:'DocsMensais', linha:d}); toast('Documento aprovado!'); await recarregarLeve(); render();
   } catch(e){ toast(e.message, 'bad'); }
 }
@@ -6072,7 +6171,7 @@ async function docmReprovar(id){
   const motivo = prompt('Motivo da reprovação:');
   if(!motivo) return;
   d.status = 'Reprovado'; d.dataAnalise = hojeISO(); d.analisadoPor = EU.nome; d.justificativa = motivo;
-  try { if(FILA_ON){ enfileirar('DocsMensais', d); render(); return; }
+  try { if(FILA_ON){ enfileirar('salvar', {aba:'DocsMensais', linha:d}); render(); return; }
     await api('salvar', {aba:'DocsMensais', linha:d}); toast('Documento reprovado.'); await recarregarLeve(); render();
   } catch(e){ toast(e.message, 'bad'); }
 }
@@ -7186,7 +7285,11 @@ document.addEventListener('click', async e => {
     else if(a==='chart-reset'){ CHARTPREF = {tipos:{}, ocultos:[], ordem:[]}; salvarChartPref(); fechar(); galAtualizar(); toast('Gráficos no padrão'); }
     else if(a==='hub'){ SUBV[el.dataset.h] = el.dataset.s; render(); window.scrollTo(0,0); }
     else if(a==='contr-sub'){ CONTR_SUB = el.dataset.s; render(); }
-    else if(a==='docm-sub'){ DOCM_SUB = el.dataset.s; render(); }
+    else if(a==='docm-sub'){ DOCM_SUB = el.dataset.s; DOCM_FICHA = null; DOCM_MES_FILTRO = ''; render(); }
+    else if(a==='docm-ficha'){ DOCM_FICHA = id; DOCM_MES_FILTRO = ''; DOCM_SUB = 'empresas'; render(); window.scrollTo(0,0); }
+    else if(a==='docm-voltar'){ DOCM_FICHA = null; DOCM_MES_FILTRO = ''; render(); }
+    else if(a==='docm-excluir'){ await docmExcluir(id); }
+    else if(a==='docm-obs-enviar'){ await docmObsEnviar(el.dataset.eid); }
     else if(a==='docm-solicitar'){ await docmSolicitar(el.dataset.eid, el.dataset.enome, el.dataset.eobra); }
     else if(a==='docm-aprovar'){ await docmAprovar(id); }
     else if(a==='docm-reprovar'){ await docmReprovar(id); }
@@ -7296,6 +7399,7 @@ function setF(t){
   if(el) el.innerHTML = tabela(a);
 }
 document.addEventListener('change', e => {
+  if(e.target.dataset && e.target.dataset.actChange === 'docm-mes-filtro'){ DOCM_MES_FILTRO = e.target.value; render(); return; }
   if(change22(e)) return;
   if(e.target.dataset && e.target.dataset.qs !== undefined){ qrMotivo(e.target); return; }
   const t = e.target;
