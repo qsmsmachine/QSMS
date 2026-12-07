@@ -2829,7 +2829,8 @@ const docEstado = d => {
   return d.status || 'Pendente';
 };
 const docMap = (aba, chave, id) => { const m = {}; DB[aba].forEach(d => { if(d[chave] === id) m[d.doc] = d; }); return m; };
-const listaDocsTrab = t => { const m = docMap('TercDocs','trabId',t.id); return DOCS_TRAB.concat(Object.keys(m).filter(k => DOCS_TRAB.indexOf(k) < 0)); };
+const docsBaseEmp = empId => { const e = empDe(empId); if(e && e.docsIniciais){ try { const arr = JSON.parse(e.docsIniciais); if(Array.isArray(arr) && arr.length) return arr; } catch(x){} } return DOCS_TRAB; };
+const listaDocsTrab = t => { const base = docsBaseEmp(t.empresaId); const m = docMap('TercDocs','trabId',t.id); return base.concat(Object.keys(m).filter(k => base.indexOf(k) < 0)); };
 function tercPend(t){
   const m = docMap('TercDocs','trabId',t.id), p = [];
   listaDocsTrab(t).forEach(k => { const e = docEstado(m[k]); if(OKS.indexOf(e) < 0) p.push({doc:k, e}); });
@@ -3083,6 +3084,30 @@ function vEmpFicha(){
     ${kpi('Docs da empresa', r.ks.length ? r.ok + '/' + r.ks.length : '—', r.ks.length ? 'Em dia' : 'Nenhum documento lançado', r.ks.length && r.ok < r.ks.length ? 'warn' : 'ok')}
     ${kpi('Mobilização', esc(brData(e.mobilizacao)) || '—', e.desmobilizacao ? 'Desmobilizada em ' + esc(brData(e.desmobilizacao)) : '')}
   </div>
+  ${pode ? (() => {
+    const customDocs = docsBaseEmp(e.id);
+    const isCustom = e.docsIniciais && (() => { try { const a = JSON.parse(e.docsIniciais); return Array.isArray(a) && a.length > 0; } catch(x){ return false; } })();
+    return `<details class="card" style="margin-bottom:16px"><summary style="font-weight:600">📄 Documentos iniciais exigidos (${customDocs.length} itens${isCustom ? ' — personalizado' : ' — padrão'})</summary>
+      <div style="margin-top:8px">
+        <p class="cont" style="margin:0 0 8px">Lista de documentos exigidos no momento do cadastro de trabalhadores desta empresa. Marque/desmarque para personalizar.</p>
+        ${DOCS_TRAB.map((d, i) => `<label style="display:flex;align-items:center;gap:6px;margin:4px 0;font-size:.85rem">
+          <input type="checkbox" class="docini-chk" data-idx="${i}" ${customDocs.indexOf(d) >= 0 ? 'checked' : ''}> ${esc(d)}
+        </label>`).join('')}
+        <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+          <input type="text" id="docini-novo" placeholder="Novo documento (nome)" style="flex:1;min-width:200px;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem">
+          <button class="btn ghost sm" data-act="docini-add" data-eid="${esc(e.id)}">+ Adicionar</button>
+        </div>
+        ${isCustom ? (() => {
+          const extras = customDocs.filter(d => DOCS_TRAB.indexOf(d) < 0);
+          return extras.length ? `<div style="margin-top:8px"><b style="font-size:.85rem">Docs adicionados:</b>${extras.map(d => `<div style="display:flex;align-items:center;gap:6px;margin:4px 0"><span style="font-size:.85rem">${esc(d)}</span><button class="btn ghost sm" data-act="docini-rem" data-eid="${esc(e.id)}" data-doc="${esc(d)}" style="color:var(--bad);font-size:.75rem">✕ Remover</button></div>`).join('')}</div>` : '';
+        })() : ''}
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <button class="btn sm" data-act="docini-salvar" data-eid="${esc(e.id)}">Salvar lista de documentos</button>
+          ${isCustom ? `<button class="btn ghost sm" data-act="docini-reset" data-eid="${esc(e.id)}">Restaurar padrão</button>` : ''}
+        </div>
+      </div>
+    </details>`;
+  })() : ''}
   <h2>Documentos da empresa</h2><div class="card">${lista.length ? docTabHead + docLinhas('DocsEmpresa', lista, m, e.id, 'empresaId', pode, true) + '</tbody></table>' : '<p class="vazio">Nenhum documento lançado. Use “Conferir documentos da empresa”.</p>'}</div>
   ${portalCard(e)}
   ${maqSecao(e, podeMod('Maquinas'))}
@@ -3104,7 +3129,7 @@ function trabDoc(t){
 function confAbrir(tipo, id){
   const isF = tipo === 'func', isT = tipo === 'trab' || isF, reg = isF ? funcDe(id) : isT ? DB.Terceiros.find(x => x.id === id) : empDe(id); if(!reg) return;
   const m = isF ? docMap('FuncDocs','funcId',id) : isT ? docMap('TercDocs','trabId',id) : docMap('DocsEmpresa','empresaId',id);
-  const base = isT ? DOCS_TRAB : DOCS_EMP, lista = (isF ? listaDocsFunc(reg) : base.concat(Object.keys(m).filter(k => base.indexOf(k) < 0)));
+  const base = isT ? (isF ? DOCS_TRAB : docsBaseEmp(reg.empresaId)) : DOCS_EMP, lista = (isF ? listaDocsFunc(reg) : base.concat(Object.keys(m).filter(k => base.indexOf(k) < 0)));
   const opts = (isT ? [] : [['', 'Não exigido']]).concat(DOC_ST.map(x => [x, x]));
   const linhas = lista.map(k => {
     const d = m[k], v = d ? d.status : (isT ? 'Pendente' : '');
@@ -7110,11 +7135,13 @@ const QR_DOCS = [
 ];
 const QR_DATAS = ['ASO','Treinamento NR-06','Treinamento NR-12','Treinamento NR-35','Treinamento NR-18'];
 let QR = {emp:'', n:1};
+function qrDocsEmp(){ const base = docsBaseEmp(QR.emp); return base.map(k => { const qr = QR_DOCS.find(d => d[0] === k); return qr || [k, k]; }); }
 function qrCard(i){
-  const docs = QR_DOCS.map(([k, rot], j) => `<div class="qd" data-doc="${j}">
+  const empDocs = qrDocsEmp();
+  const docs = empDocs.map(([k, rot], j) => `<div class="qd" data-doc="${j}">
       <label><span>${esc(rot)}</span><select data-qs="${i}-${j}">${QR_ST.map(([v, t]) => `<option value="${esc(v)}">${esc(t)}</option>`).join('')}</select></label>
       <input type="text" class="qm hidden" data-qm="${i}-${j}" maxlength="200" placeholder="Por que ${esc(rot)} ficou com ressalva/reprovado?"></div>`).join('');
-  const datas = QR_DATAS.map(k => `<label><span>${esc(k.replace('Treinamento ', ''))} — realização</span><input type="date" data-qd="${i}-${esc(k)}"></label>`).join('');
+  const datas = QR_DATAS.filter(k => empDocs.some(d => d[0] === k)).map(k => `<label><span>${esc(k.replace('Treinamento ', ''))} — realização</span><input type="date" data-qd="${i}-${esc(k)}"></label>`).join('');
   return `<div class="card qrc" data-qc="${i}"><div class="qh"><b>Colaborador ${i + 1}</b>
       <button type="button" class="btn ghost sm" data-act="qr-todos" data-i="${i}">Marcar todos Aprovado</button></div>
     <div class="fgrid"><label><span>Nome</span><input type="text" data-qn="${i}" maxlength="120" placeholder="Nome completo"></label>
@@ -7153,7 +7180,7 @@ function qrMotivo(sel){
   m.classList.toggle('hidden', !prec); m.classList.toggle('qerr', false);
   sel.closest('.qd').classList.toggle('qd-bad', sel.value === 'Reprovado'); sel.closest('.qd').classList.toggle('qd-warn', sel.value === 'Aprovado com ressalva'); sel.closest('.qd').classList.toggle('qd-ok', sel.value === 'Aprovado');
 }
-function qrTodos(i){ QR_DOCS.forEach((d, j) => { const s = document.querySelector(`[data-qs="${i}-${j}"]`); if(s && !s.value){ s.value = 'Aprovado'; qrMotivo(s); } }); }
+function qrTodos(i){ qrDocsEmp().forEach((d, j) => { const s = document.querySelector(`[data-qs="${i}-${j}"]`); if(s && !s.value){ s.value = 'Aprovado'; qrMotivo(s); } }); }
 async function qrSalvar(btn){
   const e = empDe(QR.emp); if(!e) return;
   const hoje = hojeISO(), trabs = [], docs = [];
@@ -7162,11 +7189,12 @@ async function qrSalvar(btn){
   for(let i = 0; i < QR.n; i++){
     const nome = (q(`[data-qn="${i}"]`).value || '').trim(); if(!nome) continue;
     const card = q(`[data-qc="${i}"]`), id = novoId(), st = [];
-    for(let j = 0; j < QR_DOCS.length; j++){
+    const empDocs = qrDocsEmp();
+    for(let j = 0; j < empDocs.length; j++){
       const v = q(`[data-qs="${i}-${j}"]`).value, mot = (q(`[data-qm="${i}-${j}"]`).value || '').trim();
-      if(!v){ card.classList.add('qerr'); card.scrollIntoView({block:'center'}); throw toast(`Colaborador ${i + 1} (${nome}): clique em "${QR_DOCS[j][1]}" (Aprovado, Com ressalva, Reprovado ou Não se aplica).`, true); }
-      if((v === 'Reprovado' || v === 'Aprovado com ressalva') && mot.length < 3){ q(`[data-qm="${i}-${j}"]`).classList.add('qerr'); q(`[data-qm="${i}-${j}"]`).focus(); throw toast(`Colaborador ${i + 1} (${nome}): explique o motivo em "${QR_DOCS[j][1]}".`, true); }
-      st.push([QR_DOCS[j][0], v, mot]);
+      if(!v){ card.classList.add('qerr'); card.scrollIntoView({block:'center'}); throw toast(`Colaborador ${i + 1} (${nome}): clique em "${empDocs[j][1]}" (Aprovado, Com ressalva, Reprovado ou Não se aplica).`, true); }
+      if((v === 'Reprovado' || v === 'Aprovado com ressalva') && mot.length < 3){ q(`[data-qm="${i}-${j}"]`).classList.add('qerr'); q(`[data-qm="${i}-${j}"]`).focus(); throw toast(`Colaborador ${i + 1} (${nome}): explique o motivo em "${empDocs[j][1]}".`, true); }
+      st.push([empDocs[j][0], v, mot]);
     }
     const dec = st.some(x => x[1] === 'Reprovado') ? 'Reprovado' : st.some(x => x[1] === 'Aprovado com ressalva') ? 'Aprovado com ressalva' : 'Aprovado';
     const motivos = st.filter(x => x[2]).map(x => x[0] + ': ' + x[2]).join(' | ');
@@ -7781,6 +7809,61 @@ document.addEventListener('click', async e => {
       catch(err){ toast(err.message, true); }
     }
     else if(a==='terc-voltar'){ TFICHA = (TFICHA && TFICHA.prev) || null; render(); window.scrollTo(0,0); }
+    else if(a==='docini-salvar'){
+      const eid = el.dataset.eid, emp = empDe(eid); if(!emp) return;
+      const checks = document.querySelectorAll('.docini-chk');
+      const sel = [];
+      checks.forEach((c, i) => { if(c.checked) sel.push(DOCS_TRAB[i]); });
+      const existing = emp.docsIniciais ? (() => { try { const a2 = JSON.parse(emp.docsIniciais); return Array.isArray(a2) ? a2.filter(d => DOCS_TRAB.indexOf(d) < 0) : []; } catch(x){ return []; } })() : [];
+      const final = sel.concat(existing);
+      emp.docsIniciais = JSON.stringify(final);
+      el.disabled = true; el.textContent = 'Salvando...';
+      (async () => {
+        try {
+          if(FILA_ON){ enfileirar('salvar', {aba:'Empresas', linha:emp}); render(); return; }
+          await api('salvar', {aba:'Empresas', linha:emp}); toast('Lista de documentos salva!'); render();
+        } catch(e2){ toast('Erro: ' + e2.message, 'bad'); el.disabled = false; el.textContent = 'Salvar'; }
+      })();
+    }
+    else if(a==='docini-add'){
+      const eid = el.dataset.eid, emp = empDe(eid); if(!emp) return;
+      const nome = (document.getElementById('docini-novo')||{}).value || '';
+      if(!nome.trim()){ toast('Digite o nome do documento.', true); return; }
+      let arr = []; try { arr = JSON.parse(emp.docsIniciais || '[]'); } catch(x){ arr = [...DOCS_TRAB]; }
+      if(!Array.isArray(arr) || !arr.length) arr = [...DOCS_TRAB];
+      if(arr.indexOf(nome.trim()) >= 0){ toast('Documento já existe na lista.', true); return; }
+      arr.push(nome.trim());
+      emp.docsIniciais = JSON.stringify(arr);
+      (async () => {
+        try {
+          if(FILA_ON){ enfileirar('salvar', {aba:'Empresas', linha:emp}); render(); return; }
+          await api('salvar', {aba:'Empresas', linha:emp}); toast('Documento adicionado!'); render();
+        } catch(e2){ toast('Erro: ' + e2.message, 'bad'); }
+      })();
+    }
+    else if(a==='docini-rem'){
+      const eid = el.dataset.eid, doc = el.dataset.doc, emp = empDe(eid); if(!emp) return;
+      let arr = []; try { arr = JSON.parse(emp.docsIniciais || '[]'); } catch(x){ arr = [...DOCS_TRAB]; }
+      arr = arr.filter(d => d !== doc);
+      emp.docsIniciais = arr.length ? JSON.stringify(arr) : '';
+      (async () => {
+        try {
+          if(FILA_ON){ enfileirar('salvar', {aba:'Empresas', linha:emp}); render(); return; }
+          await api('salvar', {aba:'Empresas', linha:emp}); toast('Documento removido!'); render();
+        } catch(e2){ toast('Erro: ' + e2.message, 'bad'); }
+      })();
+    }
+    else if(a==='docini-reset'){
+      const eid = el.dataset.eid, emp = empDe(eid); if(!emp) return;
+      if(!confirm('Restaurar lista padrão de documentos? Documentos personalizados serão removidos.')) return;
+      emp.docsIniciais = '';
+      (async () => {
+        try {
+          if(FILA_ON){ enfileirar('salvar', {aba:'Empresas', linha:emp}); render(); return; }
+          await api('salvar', {aba:'Empresas', linha:emp}); toast('Lista restaurada ao padrão!'); render();
+        } catch(e2){ toast('Erro: ' + e2.message, 'bad'); }
+      })();
+    }
     else if(a==='conf-abrir') confAbrir(el.dataset.t, id);
     else if(a==='conf-todos'){ document.querySelectorAll('#cd-f tr[data-doc] [data-cd="status"]').forEach(s => { if(s.value === 'Pendente' || s.value === 'Aguardando'){ s.value = 'Aprovado'; confDataAuto(s); } }); }
     else if(a==='doc-lancar'){ const ref = el.dataset.aba === 'TercDocs' ? 'trabId' : el.dataset.aba === 'FuncDocs' ? 'funcId' : 'empresaId'; abrirForm(el.dataset.aba, null, {[ref]:el.dataset.ref, doc:el.dataset.doc}); }
