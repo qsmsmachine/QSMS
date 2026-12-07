@@ -5887,12 +5887,11 @@ function vDocMensal(){
   docmCarregarJanela(); docmCarregarItens();
   if(DOCM_FICHA) return vDocMFicha();
   const obras = selObras();
-  const tabs = [['painel','Painel'],['empresas','Empresas'],['cobrar','Cobrar documentos']];
+  const tabs = [['painel','Painel'],['empresas','Empresas']];
   const abas = tabs.map(t => `<a data-act="docm-sub" data-s="${t[0]}" class="st-b ${DOCM_SUB===t[0]?'on':''}">${t[1]}</a>`).join('');
   let corpo = '';
   if(DOCM_SUB === 'painel') corpo = vDocMPainel(obras);
   else if(DOCM_SUB === 'empresas') corpo = vDocMEmpLista(obras);
-  else if(DOCM_SUB === 'cobrar') corpo = vDocMCobrar(obras);
   return `<h2>Documentação mensal</h2>${filtroBar()}<div class="sub-tabs" style="margin:10px 0">${abas}</div>${corpo}`;
 }
 
@@ -5999,6 +5998,26 @@ function vDocMFicha(){
   const peRef = docsRef.filter(d => d.status==='Pendente' || !d.status).length;
   const okRef = apRef + naRef, pcRef = tRef ? Math.round(okRef / tRef * 100) : 0;
 
+  // seção de cobrança / portal
+  if(PLINKS === null) portalLinks();
+  const pl = PLINKS ? PLINKS[eid] : null;
+  const pu = pl ? urlPortal(pl.token) : '';
+  let cobrarHtml = `<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 8px">📨 Cobrança e portal</h3>`;
+  cobrarHtml += `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">`;
+  if(!tRef && pode) cobrarHtml += `<button class="btn sm" data-act="docm-solicitar" data-eid="${esc(e.id)}" data-enome="${esc(e.nome)}" data-eobra="${esc(e.obra)}">Solicitar docs (${nomeMes(mesRef)})</button>`;
+  if(pl){
+    cobrarHtml += `<span>${chip('Link ativo', 'ok')}</span>
+      <button class="btn ghost sm" data-act="docm-copiar" data-url="${esc(pu)}">Copiar link</button>
+      <a class="btn ghost sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Machine — documentação mensal de ' + e.nome + ' (' + nomeMes(mesRef) + '). Acesse o portal: ' + pu)}">WhatsApp</a>
+      <button class="btn ghost sm" data-act="docm-email-pend" data-id="${esc(e.id)}" data-url="${esc(pu)}">Cobrar por e-mail</button>`;
+  } else {
+    cobrarHtml += `<span>${chip('Sem link', '')}</span> <button class="btn sm" data-act="portal-criar" data-id="${esc(e.id)}">Gerar link do portal</button>`;
+  }
+  cobrarHtml += `</div>`;
+  if(e.email) cobrarHtml += `<p class="cont" style="margin:0;font-size:.82rem">E-mail: <b>${esc(e.email)}</b></p>`;
+  else cobrarHtml += `<p class="cont" style="margin:0;font-size:.82rem;color:var(--bad)">⚠ E-mail não cadastrado. Cadastre na aba Terceiros para enviar cobranças.</p>`;
+  cobrarHtml += '</div>';
+
   // filtro de meses
   const mesOpts = meses.map(m => `<option value="${esc(m)}" ${mesSel === m ? 'selected' : ''}>${nomeMes(m)}</option>`).join('');
   const filtro = `<div class="toolbar" style="margin-bottom:12px">
@@ -6029,9 +6048,7 @@ function vDocMFicha(){
   }
 
   // observações / chat
-  const obsHist = (docs.filter(d => d.observacoes && d.observacoes.length).length > 0) || docs.some(d => d.obs);
   let obsHtml = `<div class="card" style="margin-top:16px"><h3 style="margin:0 0 8px">💬 Observações</h3>`;
-  // buscar obs globais da empresa
   const obsAll = [];
   docs.forEach(d => {
     if(d.observacoes && Array.isArray(d.observacoes)) d.observacoes.forEach(o => obsAll.push({...o, docCat:d.categoria, docMes:d.mes}));
@@ -6059,13 +6076,14 @@ function vDocMFicha(){
   return `<a class="back" data-act="docm-voltar" style="cursor:pointer">← Voltar para lista</a>
   <h2 style="margin-top:4px;font-size:1.3rem">${esc(e.nome)}</h2>
   <p class="cont" style="margin:0 0 12px">${esc(e.obra)} · ${chip(e.status, e.status==='Ativa'?'ok':'')}${e.cnpj ? ' · CNPJ ' + esc(e.cnpj) : ''}${e.email ? ' · ' + esc(e.email) : ''}</p>
-  <div class="kpis" style="margin-bottom:16px">
+  <div class="grid" style="margin-bottom:16px">
     ${kpi('Mês referência', nomeMes(mesRef), '', 'info')}
     ${kpi('Conformidade', tRef ? pcRef + '%' : '—', (apRef+naRef) + '/' + tRef + ' OK', pcRef === 100 && tRef ? 'ok' : pcRef >= 70 ? 'warn' : 'bad')}
     ${kpi('Enviados p/ análise', enRef, rpRef ? rpRef + ' reprovado(s)' : '', enRef ? 'warn' : 'info')}
     ${kpi('Pendentes', peRef, 'aguardando envio', peRef ? 'bad' : 'ok')}
     ${kpi('Total meses', meses.length, docs.length + ' documento(s) total', 'info')}
   </div>
+  ${cobrarHtml}
   ${filtro}
   <div class="card">${tabela}</div>
   ${obsHtml}`;
