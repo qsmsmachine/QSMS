@@ -585,7 +585,7 @@ setInterval(() => { if(TOKEN && FILA_ON && !OUT.q.length && document.visibilityS
 const podeEditar = () => EU.perfil === 'admin' || EU.perfil === 'editor';
 const ADMTVO_ABAS = ['Funcionarios','FuncDocs','Treinamentos'];
 const PERFIL_NOME = {admin:'Coordenação', editor:'TST', administrativo:'Administrativo', gerencia:'Gerência (indicadores)', leitor:'Gerência', contratos:'Contratos', docmensal:'Documento mensal'};
-const podeMod = aba => EU.perfil === 'administrativo' ? ADMTVO_ABAS.includes(aba) : EU.perfil === 'gerencia' || EU.perfil === 'leitor' ? false : EU.perfil === 'contratos' ? (aba === 'Empresas' || aba === 'Terceiros' || aba === 'AcompContratos') : EU.perfil === 'docmensal' ? (aba === 'DocsMensais') : MOD[aba].todos ? true : MOD[aba].soAdmin ? EU.perfil === 'admin' : podeEditar();
+const podeMod = aba => EU.perfil === 'administrativo' ? ADMTVO_ABAS.includes(aba) : EU.perfil === 'gerencia' || EU.perfil === 'leitor' ? false : EU.perfil === 'contratos' ? (aba === 'Empresas' || aba === 'Terceiros' || aba === 'AcompContratos') : EU.perfil === 'docmensal' ? (aba === 'DocsMensais' || aba === 'Empresas') : MOD[aba].todos ? true : MOD[aba].soAdmin ? EU.perfil === 'admin' : podeEditar();
 // o que cada perfil enxerga no menu
 const minhasAbas = () => {
   if(EU.perfil === 'admin' || !EU.abas) return null;                    // null = padrão do perfil
@@ -5874,7 +5874,7 @@ MOD.DocsMensais = {nome:'Documentos mensais', sing:'documento mensal', semFiltro
   padrao:() => ({obra:F.obra, mes:hojeISO().slice(0,7), status:'Pendente'})
 };
 
-let DOCM_SUB = 'painel', DOCM_JANELA = '', DOCM_JANELA_EMP = {}, DOCM_ITENS = null, DOCM_FICHA = null, DOCM_MES_FILTRO = '';
+let DOCM_SUB = 'painel', DOCM_JANELA = '', DOCM_JANELA_EMP = {}, DOCM_ITENS = null, DOCM_FICHA = null, DOCM_MES_FILTRO = '', DOCM_FILTRO_STATUS = 'todas';
 async function docmCarregarJanela(){
   if(DOCM_JANELA !== '' || Object.keys(DOCM_JANELA_EMP).length) return;
   try { const r = await api('docmJanelaGet'); DOCM_JANELA = r.mes || ''; DOCM_JANELA_EMP = r.porEmpresa || {}; } catch(e){}
@@ -5967,13 +5967,21 @@ function vDocMPainel(obras){
 }
 
 function vDocMEmpLista(obras){
-  const emps = (DB.Empresas||[]).filter(e => obras.indexOf(e.obra)>=0).sort((a,b) => {
+  const todasEmps = (DB.Empresas||[]).filter(e => obras.indexOf(e.obra)>=0).sort((a,b) => {
     if(a.status !== b.status) return a.status==='Ativa' ? -1 : 1;
     return a.obra.localeCompare(b.obra) || a.nome.localeCompare(b.nome);
   });
+  const nAtiv = todasEmps.filter(e => e.status==='Ativa').length;
+  const nInat = todasEmps.filter(e => e.status!=='Ativa').length;
+  const emps = DOCM_FILTRO_STATUS === 'ativa' ? todasEmps.filter(e => e.status==='Ativa') : DOCM_FILTRO_STATUS === 'inativa' ? todasEmps.filter(e => e.status!=='Ativa') : todasEmps;
   const docs = DB.DocsMensais||[];
   const tercs = DB.Terceiros||[];
-  let html = `<div class="nota">Clique em <b>Abrir ficha</b> para analisar os documentos mensais da empresa, aprovar, reprovar ou excluir documentos.</div>`;
+  const fb = (v, l) => `<a data-act="docm-filtro-st" data-v="${v}" class="st-b ${DOCM_FILTRO_STATUS===v?'on':''}">${l}</a>`;
+  let html = `<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
+    <span style="font-size:.85rem;font-weight:600">Filtrar:</span>
+    ${fb('todas','Todas ('+todasEmps.length+')')} ${fb('ativa','Ativas ('+nAtiv+')')} ${fb('inativa','Inativas ('+nInat+')')}
+  </div>`;
+  html += `<div class="nota">Clique em <b>Abrir ficha</b> para analisar os documentos mensais da empresa, aprovar, reprovar ou excluir documentos.</div>`;
   if(!emps.length) return html + '<p class="vazio">Nenhuma empresa cadastrada.</p>';
   html += `<table class="crud"><thead><tr><th>Obra</th><th>Empresa</th><th>Status</th><th>E-mail</th><th>Efetivo</th><th>Mês ref.</th><th>Docs</th><th>Aprov.</th><th>Enviados</th><th>Pend.</th><th>%</th><th></th></tr></thead><tbody>`;
   emps.forEach(e => {
@@ -6131,9 +6139,22 @@ function vDocMFicha(){
   }
   efetivoHtml += '</div>';
 
+  // cadastro editável (email, telefone) — docmensal pode editar
+  const isDocM = EU.perfil === 'docmensal';
+  let cadHtml = '';
+  if(isDocM || pode){
+    cadHtml = `<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 8px">📋 Cadastro da empresa</h3>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;max-width:600px">
+        <label style="font-size:.85rem"><b>E-mail</b><br><input type="email" id="docm-cad-email" value="${esc(e.email||'')}" placeholder="email@empresa.com" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"></label>
+        <label style="font-size:.85rem"><b>Telefone</b><br><input type="tel" id="docm-cad-tel" value="${esc(e.telefone||'')}" placeholder="(11) 99999-9999" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"></label>
+      </div>
+      <div style="margin-top:8px"><button class="btn sm" data-act="docm-cad-salvar" data-eid="${esc(eid)}">Salvar cadastro</button></div>
+    </div>`;
+  }
+
   return `<a class="back" data-act="docm-voltar" style="cursor:pointer">← Voltar para lista</a>
   <h2 style="margin-top:4px;font-size:1.3rem">${esc(e.nome)}</h2>
-  <p class="cont" style="margin:0 0 12px">${esc(e.obra)} · ${chip(e.status, e.status==='Ativa'?'ok':'')}${e.cnpj ? ' · CNPJ ' + esc(e.cnpj) : ''}${e.email ? ' · ' + esc(e.email) : ''}</p>
+  <p class="cont" style="margin:0 0 12px">${esc(e.obra)} · ${chip(e.status, e.status==='Ativa'?'ok':'')}${e.cnpj ? ' · CNPJ ' + esc(e.cnpj) : ''}${e.email ? ' · ' + esc(e.email) : ''}${e.telefone ? ' · ☎ ' + esc(e.telefone) : ''}</p>
   <div class="grid" style="margin-bottom:16px">
     ${kpi('Mês referência', nomeMes(mesRef), '', 'info')}
     ${kpi('Conformidade', tRef ? pcRef + '%' : '—', (apRef+naRef) + '/' + tRef + ' OK', pcRef === 100 && tRef ? 'ok' : pcRef >= 70 ? 'warn' : 'bad')}
@@ -6141,6 +6162,7 @@ function vDocMFicha(){
     ${kpi('Pendentes', peRef, 'aguardando envio', peRef ? 'bad' : 'ok')}
     ${kpi('Total meses', meses.length, docs.length + ' documento(s) total', 'info')}
   </div>
+  ${cadHtml}
   ${efetivoHtml}
   ${cobrarHtml}
   ${filtro}
@@ -7362,6 +7384,24 @@ document.addEventListener('click', async e => {
     else if(a==='chart-reset'){ CHARTPREF = {tipos:{}, ocultos:[], ordem:[]}; salvarChartPref(); fechar(); galAtualizar(); toast('Gráficos no padrão'); }
     else if(a==='hub'){ SUBV[el.dataset.h] = el.dataset.s; render(); window.scrollTo(0,0); }
     else if(a==='contr-sub'){ CONTR_SUB = el.dataset.s; render(); }
+    else if(a==='docm-filtro-st'){ DOCM_FILTRO_STATUS = el.dataset.v; render(); }
+    else if(a==='docm-cad-salvar'){
+      const eid = el.dataset.eid;
+      const emp = (DB.Empresas||[]).find(x => x.id === eid);
+      if(!emp) return;
+      const novoEmail = (document.getElementById('docm-cad-email')||{}).value || '';
+      const novoTel = (document.getElementById('docm-cad-tel')||{}).value || '';
+      emp.email = novoEmail.trim();
+      emp.telefone = novoTel.trim();
+      el.disabled = true; el.textContent = 'Salvando...';
+      (async () => {
+        try {
+          if(FILA_ON){ enfileirar('salvar', {aba:'Empresas', linha:emp}); render(); return; }
+          await api('salvar', {aba:'Empresas', linha:emp});
+          toast('Cadastro atualizado!'); await recarregarLeve(); render();
+        } catch(e){ toast('Erro: ' + e.message, 'bad'); el.disabled = false; el.textContent = 'Salvar cadastro'; }
+      })();
+    }
     else if(a==='docm-sub'){ DOCM_SUB = el.dataset.s; DOCM_FICHA = null; DOCM_MES_FILTRO = ''; render(); }
     else if(a==='docm-ficha'){ DOCM_FICHA = id; DOCM_MES_FILTRO = ''; DOCM_SUB = 'empresas'; render(); window.scrollTo(0,0); }
     else if(a==='docm-voltar'){ DOCM_FICHA = null; DOCM_MES_FILTRO = ''; render(); }
