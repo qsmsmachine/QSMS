@@ -605,7 +605,7 @@ function navPode(k){
   }
   if(p === 'gerencia') return k === 'acoes' || k === 'dash' || k === 'docm';    // gerência (legado) = indicadores via Central de ações + doc mensal
   if(p === 'leitor') return k === 'acoes' || k === 'dash' || k === 'docm';      // Gerência (consulta) = indicadores + visão geral + doc mensal
-  if(p === 'contratos') return k === 'dash' || k === 'obras' || k === 'acoes' || k === 'contr';
+  if(p === 'contratos') return k === 'contr';
   if(p === 'docmensal') return k === 'docm';
   if(p === 'administrativo') return k === 'obras' || k === 'docm';
   if(p === 'admin') return k !== 'minha';
@@ -5780,15 +5780,16 @@ MOD.AcompContratos = {nome:'Acompanhamentos de contratos', sing:'acompanhamento'
 };
 
 /* ——— Aba Contratos ——— */
-let CONTR_SUB = 'painel';    // painel | acomp | empresas
+let CONTR_SUB = 'painel', CONTR_FILTRO_STATUS = 'todas', CONTR_FILTRO_TERC = 'todos';    // painel | acomp | empresas | terceiros
 function vContratos(){
   const obras = selObras();
-  const tabs = [['painel','Painel de contratos'],['acomp','Meus acompanhamentos'],['empresas','Empresas terceiras']];
+  const tabs = [['painel','Painel'],['acomp','Acompanhamentos'],['empresas','Empresas'],['terceiros','Terceiros']];
   const abas = tabs.map(t => `<a data-act="contr-sub" data-s="${t[0]}" class="st-b ${CONTR_SUB===t[0]?'on':''}">${t[1]}</a>`).join('');
   let corpo = '';
   if(CONTR_SUB === 'painel') corpo = vContrPainel(obras);
   else if(CONTR_SUB === 'acomp') corpo = vContrAcomp(obras);
   else if(CONTR_SUB === 'empresas') corpo = vContrEmpresas(obras);
+  else if(CONTR_SUB === 'terceiros') corpo = vContrTerceiros(obras);
   return `<h2>Contratos</h2>${filtroBar()}<div class="sub-tabs" style="margin:10px 0">${abas}</div>${corpo}`;
 }
 function vContrPainel(obras){
@@ -5834,10 +5835,44 @@ function vContrAcomp(obras){
 }
 function vContrEmpresas(obras){
   const pode = podeMod('Empresas');
-  const l = (DB.Empresas||[]).filter(e => obras.indexOf(e.obra)>=0).sort((a,b) => a.obra.localeCompare(b.obra) || a.nome.localeCompare(b.nome));
+  if(PLINKS === null) portalLinks();
+  const todas = (DB.Empresas||[]).filter(e => obras.indexOf(e.obra)>=0).sort((a,b) => a.obra.localeCompare(b.obra) || a.nome.localeCompare(b.nome));
+  const nAtiv = todas.filter(e => e.status==='Ativa').length;
+  const nInat = todas.filter(e => e.status!=='Ativa').length;
+  const l = CONTR_FILTRO_STATUS === 'ativa' ? todas.filter(e => e.status==='Ativa') : CONTR_FILTRO_STATUS === 'inativa' ? todas.filter(e => e.status!=='Ativa') : todas;
+  const fb = (v, lbl) => `<a data-act="contr-filtro-st" data-v="${v}" class="st-b ${CONTR_FILTRO_STATUS===v?'on':''}">${lbl}</a>`;
   return `<div class="nota">Cadastro de empresas terceiras com dados contratuais. Para adicionar aditivos ou encerrar contratos, edite a empresa.</div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
+      <span style="font-size:.85rem;font-weight:600">Filtrar:</span>
+      ${fb('todas','Todas ('+todas.length+')')} ${fb('ativa','Ativas ('+nAtiv+')')} ${fb('inativa','Inativas ('+nInat+')')}
+      <button class="btn ghost sm" data-act="contr-exportar-plan" style="margin-left:auto">📥 Baixar planilha de controle</button>
+    </div>
     <div class="toolbar">${pode ? '<button class="btn" data-act="novo" data-aba="Empresas">+ Nova empresa</button>' : ''}</div>
-    ${l.length ? `<table class="crud"><thead><tr><th>Obra</th><th>Empresa</th><th>CNPJ</th><th>Escopo</th><th>Contrato</th><th>Início</th><th>Fim</th><th>Aditivo</th><th>Situação</th><th></th></tr></thead><tbody>${l.map(e => `<tr><td>${esc(e.obra)}</td><td><b>${esc(e.nome)}</b></td><td>${esc(e.cnpj||'—')}</td><td>${esc(e.escopo||'—')}</td><td>${esc(e.contratoNum||'—')}</td><td>${esc(brData(e.contratoInicio))}</td><td>${esc(brData(e.contratoFim))}</td><td>${e.aditivo==='Sim' ? chip('Sim','warn') : '—'}</td><td>${chip(e.status, e.status==='Ativa'?'ok':'')}</td><td>${pode ? `<button class="btn ghost sm" data-act="editar" data-aba="Empresas" data-id="${esc(e.id)}">Editar</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="vazio">Nenhuma empresa cadastrada.</p>'}`;
+    ${l.length ? `<table class="crud"><thead><tr><th>Obra</th><th>Empresa</th><th>CNPJ</th><th>Escopo</th><th>Contrato</th><th>Início</th><th>Fim</th><th>Mobilização</th><th>Aditivo</th><th>Situação</th><th>Portal</th><th></th></tr></thead><tbody>${l.map(e => {
+      const pl = PLINKS ? PLINKS[e.id] : null;
+      const pu = pl ? urlPortal(pl.token) : '';
+      const portalCell = pu ? `<a href="#" data-act="contr-copiar-link" data-url="${esc(pu)}" class="link sm" title="Copiar link">📋 Copiar</a>` : (e.status==='Ativa' ? `<button class="btn ghost sm" data-act="contr-portal-criar" data-eid="${esc(e.id)}">Gerar link</button>` : '—');
+      return `<tr${e.status!=='Ativa' ? ' style="opacity:.6"' : ''}><td>${esc(e.obra)}</td><td><b>${esc(e.nome)}</b></td><td>${esc(e.cnpj||'—')}</td><td>${esc(e.escopo||'—')}</td><td>${esc(e.contratoNum||'—')}</td><td>${esc(brData(e.contratoInicio))}</td><td>${esc(brData(e.contratoFim))}</td><td>${esc(brData(e.dataMobilizacao||e.contratoInicio))}</td><td>${e.aditivo==='Sim' ? chip('Sim','warn') : '—'}</td><td>${chip(e.status, e.status==='Ativa'?'ok':'')}</td><td>${portalCell}</td><td>${pode ? `<button class="btn ghost sm" data-act="editar" data-aba="Empresas" data-id="${esc(e.id)}">Editar</button>` : ''}</td></tr>`;
+    }).join('')}</tbody></table>` : '<p class="vazio">Nenhuma empresa cadastrada.</p>'}`;
+}
+function vContrTerceiros(obras){
+  const tercs = (DB.Terceiros||[]).filter(t => obras.indexOf(t.obra)>=0).sort((a,b) => {
+    if(a.situacaoObra !== b.situacaoObra) return a.situacaoObra==='Desmobilizado' ? 1 : -1;
+    return a.obra.localeCompare(b.obra) || a.nome.localeCompare(b.nome);
+  });
+  const ativos = tercs.filter(t => t.situacaoObra !== 'Desmobilizado').length;
+  const desm = tercs.filter(t => t.situacaoObra === 'Desmobilizado').length;
+  const fb = (v, lbl) => `<a data-act="contr-filtro-terc" data-v="${v}" class="st-b ${(CONTR_FILTRO_TERC||'todos')===v?'on':''}">${lbl}</a>`;
+  const filtrados = (CONTR_FILTRO_TERC||'todos') === 'ativos' ? tercs.filter(t => t.situacaoObra !== 'Desmobilizado') : (CONTR_FILTRO_TERC||'todos') === 'desmob' ? tercs.filter(t => t.situacaoObra === 'Desmobilizado') : tercs;
+  return `<div class="nota">Terceiros (colaboradores) vinculados às empresas terceiras.</div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
+      <span style="font-size:.85rem;font-weight:600">Filtrar:</span>
+      ${fb('todos','Todos ('+tercs.length+')')} ${fb('ativos','Ativos ('+ativos+')')} ${fb('desmob','Desmobilizados ('+desm+')')}
+    </div>
+    ${filtrados.length ? `<table class="crud"><thead><tr><th>Obra</th><th>Nome</th><th>Empresa</th><th>Função</th><th>Mobilização</th><th>Desmobilização</th><th>Situação</th></tr></thead><tbody>${filtrados.map(t => {
+      const emp = (DB.Empresas||[]).find(e => e.id === t.empresaId);
+      return `<tr${t.situacaoObra==='Desmobilizado' ? ' style="opacity:.6"' : ''}><td>${esc(t.obra)}</td><td><b>${esc(t.nome)}</b></td><td>${esc(emp ? emp.nome : (t.empresa||'—'))}</td><td>${esc(t.funcao||'—')}</td><td>${esc(brData(t.dataMobilizacao||t.admissao))}</td><td>${t.situacaoObra==='Desmobilizado' ? esc(brData(t.dataDesmobilizacao||'')) : '—'}</td><td>${chip(t.situacaoObra||'Ativo', t.situacaoObra==='Desmobilizado'?'':'ok')}</td></tr>`;
+    }).join('')}</tbody></table>` : '<p class="vazio">Nenhum terceiro cadastrado.</p>'}`;
 }
 
 // ======================== DOCUMENTAÇÃO MENSAL ========================
@@ -7529,6 +7564,44 @@ document.addEventListener('click', async e => {
     else if(a==='chart-reset'){ CHARTPREF = {tipos:{}, ocultos:[], ordem:[]}; salvarChartPref(); fechar(); galAtualizar(); toast('Gráficos no padrão'); }
     else if(a==='hub'){ SUBV[el.dataset.h] = el.dataset.s; render(); window.scrollTo(0,0); }
     else if(a==='contr-sub'){ CONTR_SUB = el.dataset.s; render(); }
+    else if(a==='contr-filtro-st'){ CONTR_FILTRO_STATUS = el.dataset.v; render(); }
+    else if(a==='contr-filtro-terc'){ CONTR_FILTRO_TERC = el.dataset.v; render(); }
+    else if(a==='contr-copiar-link'){
+      ev.preventDefault();
+      const url = el.dataset.url;
+      if(navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast('Link copiado!')).catch(() => { prompt('Copie o link:', url); });
+      else prompt('Copie o link:', url);
+    }
+    else if(a==='contr-portal-criar'){
+      const eid = el.dataset.eid;
+      el.disabled = true; el.textContent = 'Gerando...';
+      (async () => {
+        try {
+          const emp = (DB.Empresas||[]).find(e => e.id === eid);
+          const em = emp ? (emp.email||'') : '';
+          const r = await api('portalCriar', {empresaId:eid, email:em.trim()});
+          PLINKS = PLINKS || {}; PLINKS[eid] = r;
+          toast('Link do portal gerado!'); render();
+        } catch(e){ toast('Erro: ' + e.message, 'bad'); el.disabled = false; el.textContent = 'Gerar link'; }
+      })();
+    }
+    else if(a==='contr-exportar-plan'){
+      const obras = selObras();
+      const emps = (DB.Empresas||[]).filter(e => obras.indexOf(e.obra)>=0).sort((a2,b2) => a2.obra.localeCompare(b2.obra) || a2.nome.localeCompare(b2.nome));
+      const tercs = DB.Terceiros||[];
+      let csv = 'Obra;Empresa;CNPJ;Escopo;Nº Contrato;Início;Fim;Mobilização;Aditivo;Situação;Efetivo ativo;Efetivo desmob.\n';
+      emps.forEach(e => {
+        const ea = tercs.filter(t => t.empresaId === e.id && t.situacaoObra !== 'Desmobilizado').length;
+        const ed = tercs.filter(t => t.empresaId === e.id && t.situacaoObra === 'Desmobilizado').length;
+        csv += [e.obra, e.nome, e.cnpj||'', e.escopo||'', e.contratoNum||'', brData(e.contratoInicio), brData(e.contratoFim), brData(e.dataMobilizacao||e.contratoInicio), e.aditivo||'Não', e.status||'', ea, ed].map(c => '"'+(String(c)||'').replace(/"/g,'""')+'"').join(';') + '\n';
+      });
+      const blob = new Blob(['﻿' + csv], {type:'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const a2 = document.createElement('a');
+      a2.href = url; a2.download = 'planilha_contratos_' + new Date().toISOString().slice(0,10) + '.csv'; a2.click();
+      URL.revokeObjectURL(url);
+      toast('Planilha exportada!');
+    }
     else if(a==='docm-filtro-st'){ DOCM_FILTRO_STATUS = el.dataset.v; render(); }
     else if(a==='docm-rel-filtrar'){
       DOCM_REL_MES = (document.getElementById('docm-rel-mes')||{}).value || '';
