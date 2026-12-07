@@ -92,7 +92,18 @@ function pintar(aviso) {
   const topo = e.ok ? `<div class="okbox"><b>Documentação completa e aprovada.</b> Lembre que a integração de segurança é obrigatória antes do início das atividades.</div>`
     : (fe + ft) ? `<div class="erro"><b>Faltam ${fe + ft} documento(s)</b> (${fe} da empresa, ${ft} de trabalhadores)${an ? ' e ' + an + ' em análise' : ''}. Envie os itens marcados como "Falta enviar", "Recusado" ou "Vencido".</div>`
     : `<div class="okbox"><b>Tudo enviado.</b> ${an ? an + ' documento(s) em análise pela Segurança do Trabalho. ' : ''}Você receberá um e-mail quando a liberação for concluída.</div>`;
+  // Convenção coletiva
+  const ccHtml = `<div class="card"><h2>Convenção coletiva</h2>
+    <p class="mut">Informe abaixo os dados da convenção coletiva vigente da sua empresa.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;max-width:500px">
+      <label style="font-size:.85rem;font-weight:600">Nº ou nome<br><input type="text" id="cc-nome" value="${esc(e.convencaoColetiva||'')}" placeholder="Ex: CCT 2024/2025" style="margin-top:2px"></label>
+      <label style="font-size:.85rem;font-weight:600">Validade<br><input type="date" id="cc-val" value="${esc(e.convencaoValidade||'')}" style="margin-top:2px;padding:10px;border:1px solid var(--line);border-radius:8px;font:inherit;width:100%"></label>
+    </div>
+    <button id="cc-salvar" type="button" style="margin-top:10px">Salvar convenção</button>
+    <p class="mut" id="cc-msg" style="margin:4px 0 0"></p>
+  </div>`;
   $('#app').innerHTML = tabsHtml() + (aviso ? `<div class="okbox">${esc(aviso)}</div>` : '') + topo
+    + ccHtml
     + `<div class="card"><h2>Documentos da empresa</h2>${D.docs.map(d => linhaDoc(d, 'emp')).join('')}</div>`
     + `<div class="card"><h2>Trabalhadores na obra (${D.trabs.length}${D.max ? ' de ' + D.max : ''})</h2><p class="mut">Toque no nome para abrir os documentos de cada um. Para tirar alguém da obra, use <b>Desmobilizar</b> — não é possível excluir trabalhador.</p>
       ${D.trabs.map(t => { const f = faltam(t.docs), dk = 'desmob|' + t.id; return `<details data-t="${esc(t.id)}" ${ABERTOS.has(t.id) ? 'open' : ''}><summary><span class="n">${esc(t.nome)}<small style="display:block;font-weight:400;color:var(--mut)">${esc(t.funcao)}</small></span><span class="tag ${t.liberado === 'Sim' ? 'ok' : f ? 'bad' : 'info'}">${t.liberado === 'Sim' ? 'Liberado' : f ? 'Faltam ' + f : 'Em análise'}</span></summary><div class="in">${t.docs.map(d => linhaDoc(d, 'trab', t.id)).join('')}
@@ -110,6 +121,7 @@ function pintar(aviso) {
   if ($('#naok')) $('#naok').onclick = enviarNA;
   if ($('#envia')) $('#envia').onclick = enviar;
   if ($('#tadd')) $('#tadd').onclick = addTrab;
+  if ($('#cc-salvar')) $('#cc-salvar').onclick = salvarConvencao;
   bindTabs();
 }
 // ——— Documentação mensal ———
@@ -203,6 +215,17 @@ async function desmobilizar() {
   const b = $('#dmok'); b.disabled = true; b.textContent = 'Desmobilizando…';
   try { D = await api('portalDesmob', { trabId: trabId, data: dt.value, motivo: mot.value.trim() }); ABERTO = null; ABERTOS.delete(trabId); pintar('Trabalhador desmobilizado da obra.'); }
   catch (e) { msg.textContent = e.message; b.disabled = false; b.textContent = 'Confirmar desmobilização'; }
+}
+async function salvarConvencao() {
+  const nome = ($('#cc-nome')||{}).value||'', val = ($('#cc-val')||{}).value||'', msg = $('#cc-msg'), b = $('#cc-salvar');
+  if(!nome.trim()){ msg.textContent = 'Informe o nº ou nome da convenção.'; return; }
+  b.disabled = true; b.textContent = 'Salvando…';
+  try {
+    await api('portalConvencao', { convencaoColetiva: nome.trim(), convencaoValidade: val });
+    D.empresa.convencaoColetiva = nome.trim(); D.empresa.convencaoValidade = val;
+    msg.style.color = 'var(--ok)'; msg.textContent = 'Convenção salva com sucesso!';
+    b.disabled = false; b.textContent = 'Salvar convenção';
+  } catch(e){ msg.style.color = 'var(--bad)'; msg.textContent = e.message; b.disabled = false; b.textContent = 'Salvar convenção'; }
 }
 async function addTrab() {
   const n = $('#tn').value.trim(), f = $('#tf').value.trim(), msg = $('#tmsg'), b = $('#tadd');

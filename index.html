@@ -5858,46 +5858,126 @@ function vContrAcomp(obras){
     <div class="toolbar">${pode ? '<button class="btn" data-act="novo" data-aba="AcompContratos">+ Novo acompanhamento</button>' : ''}</div>
     ${l.length ? `<table class="crud"><thead><tr><th>Data</th><th>Obra</th><th>Título</th><th>Empresa</th><th>Situação</th><th>Descrição</th><th></th></tr></thead><tbody>${l.map(x => `<tr><td>${esc(brData(x.data))}</td><td>${esc(x.obra)}</td><td>${esc(x.titulo)}</td><td>${esc(x.empresa||'—')}</td><td>${chip(x.status||'—', x.status==='Concluído'?'ok':x.status==='Cancelado'?'':'warn')}</td><td>${esc(String(x.descricao||'').slice(0,60))}${String(x.descricao||'').length>60?'…':''}</td><td>${pode ? `<button class="btn ghost sm" data-act="editar" data-aba="AcompContratos" data-id="${esc(x.id)}">Editar</button> <button class="btn ghost sm" data-act="excluir" data-aba="AcompContratos" data-id="${esc(x.id)}">Excluir</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="vazio">Nenhum acompanhamento registrado.</p>'}`;
 }
+let CONTR_EMP_FICHA = null;
 function vContrEmpresas(obras){
+  if(CONTR_EMP_FICHA) return vContrEmpFicha(obras);
   const pode = podeMod('Empresas');
   if(PLINKS === null) portalLinks();
   const todas = (DB.Empresas||[]).filter(e => obras.indexOf(e.obra)>=0).sort((a,b) => a.obra.localeCompare(b.obra) || a.nome.localeCompare(b.nome));
   const nAtiv = todas.filter(e => e.status==='Ativa').length;
   const nInat = todas.filter(e => e.status!=='Ativa').length;
   const l = CONTR_FILTRO_STATUS === 'ativa' ? todas.filter(e => e.status==='Ativa') : CONTR_FILTRO_STATUS === 'inativa' ? todas.filter(e => e.status!=='Ativa') : todas;
-  const fb = (v, lbl) => `<a data-act="contr-filtro-st" data-v="${v}" class="st-b ${CONTR_FILTRO_STATUS===v?'on':''}">${lbl}</a>`;
-  return `<div class="nota">Cadastro de empresas terceiras com dados contratuais. Para adicionar aditivos ou encerrar contratos, edite a empresa.</div>
+  const fb = (v, lbl) => `<a data-act="contr-filtro-st" data-fv="${v}" class="st-b ${CONTR_FILTRO_STATUS===v?'on':''}">${lbl}</a>`;
+  return `<div class="nota">Cadastro de empresas terceiras com dados contratuais. Clique em <b>Abrir</b> para ver detalhes, terceiros e documentação.</div>
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
       <span style="font-size:.85rem;font-weight:600">Filtrar:</span>
       ${fb('todas','Todas ('+todas.length+')')} ${fb('ativa','Ativas ('+nAtiv+')')} ${fb('inativa','Inativas ('+nInat+')')}
       <button class="btn ghost sm" data-act="contr-exportar-plan" style="margin-left:auto">📥 Baixar planilha de controle</button>
     </div>
     <div class="toolbar">${pode ? '<button class="btn" data-act="novo" data-aba="Empresas">+ Nova empresa</button>' : ''}</div>
-    ${l.length ? `<table class="crud"><thead><tr><th>Obra</th><th>Empresa</th><th>CNPJ</th><th>Escopo</th><th>Contrato</th><th>Início</th><th>Fim</th><th>Mobilização</th><th>Aditivo</th><th>Situação</th><th>Portal</th><th></th></tr></thead><tbody>${l.map(e => {
+    ${l.length ? `<table class="crud"><thead><tr><th>Obra</th><th>Empresa</th><th>CNPJ</th><th>Escopo</th><th>Contrato</th><th>Início</th><th>Fim</th><th>Mobilização</th><th>Desligamento</th><th>Aditivo</th><th>Situação</th><th>Portal</th><th></th></tr></thead><tbody>${l.map(e => {
       const pl = PLINKS ? PLINKS[e.id] : null;
       const pu = pl ? urlPortal(pl.token) : '';
       const portalCell = pu ? `<a href="#" data-act="contr-copiar-link" data-url="${esc(pu)}" class="link sm" title="Copiar link">📋 Copiar</a>` : (e.status==='Ativa' ? `<button class="btn ghost sm" data-act="contr-portal-criar" data-eid="${esc(e.id)}">Gerar link</button>` : '—');
-      return `<tr${e.status!=='Ativa' ? ' style="opacity:.6"' : ''}><td>${esc(e.obra)}</td><td><b>${esc(e.nome)}</b></td><td>${esc(e.cnpj||'—')}</td><td>${esc(e.escopo||'—')}</td><td>${esc(e.contratoNum||'—')}</td><td>${esc(brData(e.contratoInicio))}</td><td>${esc(brData(e.contratoFim))}</td><td>${esc(brData(e.dataMobilizacao||e.contratoInicio))}</td><td>${e.aditivo==='Sim' ? chip('Sim','warn') : '—'}</td><td>${chip(e.status, e.status==='Ativa'?'ok':'')}</td><td>${portalCell}</td><td>${pode ? `<button class="btn ghost sm" data-act="editar" data-aba="Empresas" data-id="${esc(e.id)}">Editar</button>` : ''}</td></tr>`;
+      return `<tr${e.status!=='Ativa' ? ' style="opacity:.6"' : ''}><td>${esc(e.obra)}</td><td><b>${esc(e.nome)}</b></td><td>${esc(e.cnpj||'—')}</td><td>${esc(e.escopo||'—')}</td><td>${esc(e.contratoNum||'—')}</td><td>${esc(brData(e.contratoInicio))}</td><td>${esc(brData(e.contratoFim))}</td><td>${esc(brData(e.mobilizacao||e.contratoInicio))}</td><td>${e.status!=='Ativa' ? (esc(brData(e.desmobilizacao)) || '—') : '—'}</td><td>${e.aditivo==='Sim' ? chip('Sim','warn') : '—'}</td><td>${chip(e.status, e.status==='Ativa'?'ok':'')}</td><td>${portalCell}</td><td><button class="btn sm" data-act="contr-emp-ficha" data-id="${esc(e.id)}">Abrir</button>${pode ? ` <button class="btn ghost sm" data-act="editar" data-aba="Empresas" data-id="${esc(e.id)}">Editar</button>` : ''}</td></tr>`;
     }).join('')}</tbody></table>` : '<p class="vazio">Nenhuma empresa cadastrada.</p>'}`;
 }
+function vContrEmpFicha(obras){
+  const e = (DB.Empresas||[]).find(x => x.id === CONTR_EMP_FICHA);
+  if(!e){ CONTR_EMP_FICHA = null; return vContrEmpresas(obras); }
+  const pode = podeMod('Empresas');
+  const tercs = (DB.Terceiros||[]).filter(t => t.empresaId === e.id);
+  const tercAtiv = tercs.filter(t => t.situacaoObra !== 'Desmobilizado');
+  const tercInat = tercs.filter(t => t.situacaoObra === 'Desmobilizado');
+  // Docs aprovados da empresa
+  const docsEmp = (DB.DocsEmpresa||[]).filter(d => d.empresaId === e.id && /^Aprovado/.test(d.status));
+
+  // Cadastro completo
+  let cadHtml = `<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 10px">📋 Cadastro da empresa</h3>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;max-width:700px">
+      <label style="font-size:.85rem"><b>Empresa</b><br><input type="text" id="contr-cad-nome" value="${esc(e.nome||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"${pode?'':' disabled'}></label>
+      <label style="font-size:.85rem"><b>CNPJ</b><br><input type="text" id="contr-cad-cnpj" value="${esc(e.cnpj||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"${pode?'':' disabled'}></label>
+      <label style="font-size:.85rem"><b>Responsável / contato</b><br><input type="text" id="contr-cad-contato" value="${esc(e.contato||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"${pode?'':' disabled'}></label>
+      <label style="font-size:.85rem"><b>E-mail</b><br><input type="email" id="contr-cad-email" value="${esc(e.email||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"${pode?'':' disabled'}></label>
+      <label style="font-size:.85rem"><b>Escopo do serviço</b><br><input type="text" id="contr-cad-escopo" value="${esc(e.escopo||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"${pode?'':' disabled'}></label>
+      <label style="font-size:.85rem"><b>Nº do contrato</b><br><input type="text" id="contr-cad-contrato" value="${esc(e.contratoNum||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"${pode?'':' disabled'}></label>
+      <label style="font-size:.85rem"><b>Início do contrato</b><br><input type="date" id="contr-cad-inicio" value="${esc(e.contratoInicio||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"${pode?'':' disabled'}></label>
+      <label style="font-size:.85rem"><b>Fim do contrato</b><br><input type="date" id="contr-cad-fim" value="${esc(e.contratoFim||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"${pode?'':' disabled'}></label>
+      <label style="font-size:.85rem"><b>Mobilização</b><br><input type="date" id="contr-cad-mob" value="${esc(e.mobilizacao||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"${pode?'':' disabled'}></label>
+      <label style="font-size:.85rem"><b>Situação</b><br><input type="text" value="${esc(e.status||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px" disabled></label>
+    </div>
+    <label style="font-size:.85rem;display:block;max-width:700px;margin-top:8px"><b>Observações</b><br><textarea id="contr-cad-obs" rows="2" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px;resize:vertical"${pode?'':'disabled'}>${esc(e.obs||'')}</textarea></label>
+    ${pode ? `<div style="margin-top:8px"><button class="btn sm" data-act="contr-cad-salvar" data-eid="${esc(e.id)}">Salvar cadastro</button></div>` : ''}
+  </div>`;
+
+  // Docs aprovados
+  let docsHtml = '';
+  if(docsEmp.length){
+    docsHtml = `<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 8px">✅ Documentação aprovada da empresa</h3>
+      <table class="crud"><thead><tr><th>Documento</th><th>Status</th><th>Validade</th><th>Data avaliação</th></tr></thead><tbody>
+      ${docsEmp.map(d => `<tr><td>${esc(d.doc)}</td><td>${chip(d.status, 'ok')}</td><td>${esc(brData(d.validade)) || '—'}</td><td>${esc(brData(d.dataAvaliacao)) || '—'}</td></tr>`).join('')}
+      </tbody></table></div>`;
+  }
+
+  // Terceiros
+  let tercHtml = `<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 8px">👷 Terceiros ativos (${tercAtiv.length})</h3>`;
+  if(tercAtiv.length){
+    tercHtml += `<table class="crud"><thead><tr><th>Nome</th><th>Função</th><th>Vínculo</th><th>Mobilização</th><th>Integração</th><th>Liberação</th></tr></thead><tbody>`;
+    tercAtiv.forEach(t => { tercHtml += `<tr><td><b>${esc(t.nome)}</b></td><td>${esc(t.funcao||'—')}</td><td>${esc(t.vinculo||'—')}</td><td>${esc(brData(t.dataMobilizacao)) || '—'}</td><td>${esc(t.integracao||'—')}</td><td>${chip(t.status||'—', t.status==='Liberado'?'ok':t.status==='Aguardando liberação'?'warn':'')}</td></tr>`; });
+    tercHtml += '</tbody></table>';
+  } else { tercHtml += '<p class="cont" style="margin:0;font-size:.82rem">Nenhum terceiro ativo.</p>'; }
+  tercHtml += '</div>';
+
+  if(tercInat.length){
+    tercHtml += `<details class="card" style="margin-bottom:16px"><summary><span class="n">Terceiros desmobilizados (${tercInat.length})</span></summary><div class="in">
+      <table class="crud"><thead><tr><th>Nome</th><th>Função</th><th>Mobilização</th><th>Desmobilização</th></tr></thead><tbody>
+      ${tercInat.map(t => `<tr style="opacity:.6"><td>${esc(t.nome)}</td><td>${esc(t.funcao||'—')}</td><td>${esc(brData(t.dataMobilizacao)) || '—'}</td><td>${esc(brData(t.dataDesmobilizacao)) || '—'}</td></tr>`).join('')}
+      </tbody></table></div></details>`;
+  }
+
+  return `<a class="back" data-act="contr-emp-voltar" style="cursor:pointer">← Voltar para lista</a>
+  <h2 style="margin-top:4px;font-size:1.3rem">${esc(e.nome)}</h2>
+  <p class="cont" style="margin:0 0 12px">${esc(e.obra)} · ${chip(e.status, e.status==='Ativa'?'ok':'')}${e.cnpj ? ' · CNPJ ' + esc(e.cnpj) : ''}${e.escopo ? ' · ' + esc(e.escopo) : ''}</p>
+  <div class="grid" style="margin-bottom:16px">
+    ${kpi('Terceiros ativos', tercAtiv.length, tercInat.length + ' desmobilizado(s)', 'info')}
+    ${kpi('Mobilização', esc(brData(e.mobilizacao)) || '—', e.desmobilizacao ? 'Desmob. em ' + esc(brData(e.desmobilizacao)) : '')}
+    ${kpi('Contrato', esc(e.contratoNum) || '—', (brData(e.contratoInicio)||'') + ' a ' + (brData(e.contratoFim)||''), 'info')}
+    ${kpi('Docs aprovados', docsEmp.length, '', docsEmp.length ? 'ok' : '')}
+  </div>
+  ${cadHtml}
+  ${docsHtml}
+  ${tercHtml}`;
+}
+let CONTR_TERC_OBRA = '', CONTR_TERC_EMP = '';
 function vContrTerceiros(obras){
-  const tercs = (DB.Terceiros||[]).filter(t => obras.indexOf(t.obra)>=0).sort((a,b) => {
+  let tercs = (DB.Terceiros||[]).filter(t => obras.indexOf(t.obra)>=0).sort((a,b) => {
     if(a.situacaoObra !== b.situacaoObra) return a.situacaoObra==='Desmobilizado' ? 1 : -1;
     return a.obra.localeCompare(b.obra) || a.nome.localeCompare(b.nome);
   });
+  // filtros obra e empresa
+  if(CONTR_TERC_OBRA) tercs = tercs.filter(t => t.obra === CONTR_TERC_OBRA);
+  if(CONTR_TERC_EMP) tercs = tercs.filter(t => t.empresaId === CONTR_TERC_EMP);
   const ativos = tercs.filter(t => t.situacaoObra !== 'Desmobilizado').length;
   const desm = tercs.filter(t => t.situacaoObra === 'Desmobilizado').length;
-  const fb = (v, lbl) => `<a data-act="contr-filtro-terc" data-v="${v}" class="st-b ${(CONTR_FILTRO_TERC||'todos')===v?'on':''}">${lbl}</a>`;
+  const fb = (v, lbl) => `<a data-act="contr-filtro-terc" data-fv="${v}" class="st-b ${(CONTR_FILTRO_TERC||'todos')===v?'on':''}">${lbl}</a>`;
   const filtrados = (CONTR_FILTRO_TERC||'todos') === 'ativos' ? tercs.filter(t => t.situacaoObra !== 'Desmobilizado') : (CONTR_FILTRO_TERC||'todos') === 'desmob' ? tercs.filter(t => t.situacaoObra === 'Desmobilizado') : tercs;
+  // Listas p/ selects
+  const obrasDisp = [...new Set((DB.Terceiros||[]).filter(t => obras.indexOf(t.obra)>=0).map(t => t.obra))].sort();
+  const empsDisp = (DB.Empresas||[]).filter(e => obras.indexOf(e.obra)>=0 && (!CONTR_TERC_OBRA || e.obra === CONTR_TERC_OBRA)).sort((a,b) => a.nome.localeCompare(b.nome));
   return `<div class="nota">Terceiros (colaboradores) vinculados às empresas terceiras.</div>
     <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
-      <span style="font-size:.85rem;font-weight:600">Filtrar:</span>
+      <label style="font-size:.85rem"><b>Obra:</b> <select id="contr-terc-obra" style="padding:4px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem"><option value="">Todas</option>${obrasDisp.map(o => `<option value="${esc(o)}"${o===CONTR_TERC_OBRA?' selected':''}>${esc(o)}</option>`).join('')}</select></label>
+      <label style="font-size:.85rem"><b>Empresa:</b> <select id="contr-terc-emp" style="padding:4px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem"><option value="">Todas</option>${empsDisp.map(e => `<option value="${esc(e.id)}"${e.id===CONTR_TERC_EMP?' selected':''}>${esc(e.nome)}</option>`).join('')}</select></label>
+      <button class="btn sm" data-act="contr-terc-filtrar">Filtrar</button>
+    </div>
+    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
+      <span style="font-size:.85rem;font-weight:600">Situação:</span>
       ${fb('todos','Todos ('+tercs.length+')')} ${fb('ativos','Ativos ('+ativos+')')} ${fb('desmob','Desmobilizados ('+desm+')')}
     </div>
     ${filtrados.length ? `<table class="crud"><thead><tr><th>Obra</th><th>Nome</th><th>Empresa</th><th>Função</th><th>Mobilização</th><th>Desmobilização</th><th>Situação</th></tr></thead><tbody>${filtrados.map(t => {
       const emp = (DB.Empresas||[]).find(e => e.id === t.empresaId);
       return `<tr${t.situacaoObra==='Desmobilizado' ? ' style="opacity:.6"' : ''}><td>${esc(t.obra)}</td><td><b>${esc(t.nome)}</b></td><td>${esc(emp ? emp.nome : (t.empresa||'—'))}</td><td>${esc(t.funcao||'—')}</td><td>${esc(brData(t.dataMobilizacao||t.admissao))}</td><td>${t.situacaoObra==='Desmobilizado' ? esc(brData(t.dataDesmobilizacao||'')) : '—'}</td><td>${chip(t.situacaoObra||'Ativo', t.situacaoObra==='Desmobilizado'?'':'ok')}</td></tr>`;
-    }).join('')}</tbody></table>` : '<p class="vazio">Nenhum terceiro cadastrado.</p>'}`;
+    }).join('')}</tbody></table>` : '<p class="vazio">Nenhum terceiro encontrado com os filtros selecionados.</p>'}`;
 }
 
 // ======================== DOCUMENTAÇÃO MENSAL ========================
@@ -5988,7 +6068,20 @@ function vDocMPainel(obras){
   const tercAtiv = (DB.Terceiros||[]).filter(x => obras.indexOf(x.obra)>=0 && x.situacaoObra !== 'Desmobilizado').length;
   const tercInat = (DB.Terceiros||[]).filter(x => obras.indexOf(x.obra)>=0 && x.situacaoObra === 'Desmobilizado').length;
 
-  // janela de cobrança removida do painel — agora cada empresa tem sua janela na ficha
+  // Mês de competência geral
+  const mesesOpt = (() => {
+    const opts = []; const d = new Date(); for(let i = 0; i < 6; i++){
+      const m = new Date(d.getFullYear(), d.getMonth() - i, 1);
+      const v = m.toISOString().slice(0,7);
+      opts.push(`<option value="${v}"${v === mesRef ? ' selected' : ''}>${nomeMes(v)}</option>`);
+    } return opts.join('');
+  })();
+  const janelaHtml = `<div class="card" style="margin-bottom:16px;display:flex;align-items:center;gap:12px;flex-wrap:wrap">
+    <span style="font-size:.85rem;font-weight:600">📅 Mês de competência/cobrança:</span>
+    <select id="docm-janela" style="padding:6px 10px;border:1px solid #ccc;border-radius:6px;font-size:.85rem">${mesesOpt}</select>
+    <button class="btn sm" data-act="docm-janela-salvar">Alterar mês geral</button>
+    <span style="font-size:.8rem;color:var(--muted)">Referência atual: ${nomeMes(mesRef)}</span>
+  </div>`;
 
   // KPIs considerando janela de cada empresa
   let totalGeral = 0, aprovGeral = 0, envGeral = 0, reprGeral = 0, pendGeral = 0, naGeral = 0;
@@ -6055,7 +6148,8 @@ function vDocMPainel(obras){
     <button class="btn sm" data-act="docm-lemb-add" style="margin-bottom:1px">+ Adicionar</button>
   </div></div>`;
 
-  return `<div class="grid">
+  return `${janelaHtml}
+  <div class="grid">
     ${kpi('Conformidade mensal', pct + '%', '', okGeral === totalGeral && totalGeral ? 'ok' : pct >= 70 ? 'warn' : 'bad')}
     ${kpi('Documentos', totalGeral, `${aprovGeral} aprovado(s)${naGeral ? ', ' + naGeral + ' N/A' : ''}`, 'info')}
     ${kpi('Enviados p/ análise', envGeral, `${reprGeral} reprovado(s)`, envGeral ? 'warn' : 'info')}
@@ -6164,14 +6258,14 @@ function vDocMEmpLista(obras){
   const emps = DOCM_FILTRO_STATUS === 'ativa' ? todasEmps.filter(e => e.status==='Ativa') : DOCM_FILTRO_STATUS === 'inativa' ? todasEmps.filter(e => e.status!=='Ativa') : todasEmps;
   const docs = DB.DocsMensais||[];
   const tercs = DB.Terceiros||[];
-  const fb = (v, l) => `<a data-act="docm-filtro-st" data-v="${v}" class="st-b ${DOCM_FILTRO_STATUS===v?'on':''}">${l}</a>`;
+  const fb = (v, l) => `<a data-act="docm-filtro-st" data-fv="${v}" class="st-b ${DOCM_FILTRO_STATUS===v?'on':''}">${l}</a>`;
   let html = `<div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap">
     <span style="font-size:.85rem;font-weight:600">Filtrar:</span>
     ${fb('todas','Todas ('+todasEmps.length+')')} ${fb('ativa','Ativas ('+nAtiv+')')} ${fb('inativa','Inativas ('+nInat+')')}
   </div>`;
   html += `<div class="nota">Clique em <b>Abrir ficha</b> para analisar os documentos mensais da empresa, aprovar, reprovar ou excluir documentos.</div>`;
   if(!emps.length) return html + '<p class="vazio">Nenhuma empresa cadastrada.</p>';
-  html += `<table class="crud"><thead><tr><th>Obra</th><th>Empresa</th><th>Status</th><th>E-mail</th><th>Efetivo</th><th>Mês ref.</th><th>Docs</th><th>Aprov.</th><th>Enviados</th><th>Pend.</th><th>%</th><th></th></tr></thead><tbody>`;
+  html += `<table class="crud"><thead><tr><th>Obra</th><th>Empresa</th><th>Status</th><th>Mobilização</th><th>Desligamento</th><th>E-mail</th><th>Efetivo</th><th>Mês ref.</th><th>Docs</th><th>Aprov.</th><th>Enviados</th><th>Pend.</th><th>%</th><th></th></tr></thead><tbody>`;
   emps.forEach(e => {
     const mr = docmMesRefEmp(e.id);
     const edocs = docs.filter(d => d.empresaId === e.id && d.mes === mr);
@@ -6184,7 +6278,10 @@ function vDocMEmpLista(obras){
     const efAtiv = tercs.filter(x => x.empresaId === e.id && x.situacaoObra !== 'Desmobilizado').length;
     const efInat = tercs.filter(x => x.empresaId === e.id && x.situacaoObra === 'Desmobilizado').length;
     html += `<tr${e.status!=='Ativa' ? ' style="opacity:.6"' : ''}><td>${esc(e.obra)}</td><td><b>${esc(e.nome)}</b></td>
-      <td>${chip(e.status||'—', e.status==='Ativa'?'ok':'')}</td><td>${esc(e.email||'—')}</td>
+      <td>${chip(e.status||'—', e.status==='Ativa'?'ok':'')}</td>
+      <td>${esc(brData(e.mobilizacao)) || '—'}</td>
+      <td>${e.status!=='Ativa' ? (esc(brData(e.desmobilizacao)) || '—') : '—'}</td>
+      <td>${esc(e.email||'—')}</td>
       <td>${efAtiv} ativo(s)${efInat ? ', '+efInat+' desm.' : ''}</td>
       <td>${nomeMes(mr)}</td><td>${t || '—'}</td><td>${ap}${na ? '+'+na+'N/A' : ''}</td>
       <td>${en}${rp ? ' <span style="color:var(--bad)">'+rp+' repr.</span>' : ''}</td><td>${pe}</td>
@@ -6349,9 +6446,8 @@ function vDocMFicha(){
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;max-width:600px">
         <label style="font-size:.85rem"><b>E-mail</b><br><input type="email" id="docm-cad-email" value="${esc(e.email||'')}" placeholder="email@empresa.com" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"></label>
         <label style="font-size:.85rem"><b>Telefone</b><br><input type="tel" id="docm-cad-tel" value="${esc(e.telefone||'')}" placeholder="(11) 99999-9999" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"></label>
-        <label style="font-size:.85rem"><b>Convenção coletiva</b><br><input type="text" id="docm-cad-cc" value="${esc(e.convencaoColetiva||'')}" placeholder="Nº ou nome da convenção" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"></label>
-        <label style="font-size:.85rem"><b>Validade da convenção</b><br><input type="date" id="docm-cad-ccval" value="${esc(ccVal)}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px${ccVenc ? ';border-color:var(--bad);color:var(--bad)' : ''}"></label>
       </div>
+      ${e.convencaoColetiva ? '<p style="margin:6px 0 0;font-size:.83rem"><b>Convenção coletiva:</b> ' + esc(e.convencaoColetiva) + (ccVal ? ' — validade: ' + brData(ccVal) : '') + '</p>' : ''}
       ${ccVenc ? '<p style="margin:4px 0 0;font-size:.82rem;color:var(--bad)">⚠ Convenção coletiva vencida em ' + brData(ccVal) + ' — solicitar renovação.</p>' : ''}
       <div style="margin-top:8px"><button class="btn sm" data-act="docm-cad-salvar" data-eid="${esc(eid)}">Salvar cadastro</button></div>
     </div>`;
@@ -7591,11 +7687,41 @@ document.addEventListener('click', async e => {
     else if(a==='chart-pref-save'){ lerChartModal(); salvarChartPref(); fechar(); galAtualizar(); toast('Gráficos atualizados'); }
     else if(a==='chart-reset'){ CHARTPREF = {tipos:{}, ocultos:[], ordem:[]}; salvarChartPref(); fechar(); galAtualizar(); toast('Gráficos no padrão'); }
     else if(a==='hub'){ SUBV[el.dataset.h] = el.dataset.s; render(); window.scrollTo(0,0); }
-    else if(a==='contr-sub'){ CONTR_SUB = el.dataset.s; render(); }
-    else if(a==='contr-filtro-st'){ CONTR_FILTRO_STATUS = el.dataset.v; render(); }
-    else if(a==='contr-filtro-terc'){ CONTR_FILTRO_TERC = el.dataset.v; render(); }
+    else if(a==='contr-sub'){ CONTR_SUB = el.dataset.s; CONTR_EMP_FICHA = null; render(); }
+    else if(a==='contr-filtro-st'){ CONTR_FILTRO_STATUS = el.dataset.fv; render(); }
+    else if(a==='contr-filtro-terc'){ CONTR_FILTRO_TERC = el.dataset.fv; render(); }
+    else if(a==='contr-terc-filtrar'){
+      CONTR_TERC_OBRA = (document.getElementById('contr-terc-obra')||{}).value || '';
+      CONTR_TERC_EMP = (document.getElementById('contr-terc-emp')||{}).value || '';
+      render();
+    }
+    else if(a==='contr-emp-ficha'){ CONTR_EMP_FICHA = id; CONTR_SUB = 'empresas'; render(); window.scrollTo(0,0); }
+    else if(a==='contr-emp-voltar'){ CONTR_EMP_FICHA = null; render(); }
+    else if(a==='contr-cad-salvar'){
+      const eid = el.dataset.eid;
+      const emp = (DB.Empresas||[]).find(x => x.id === eid);
+      if(!emp) return;
+      emp.nome = (document.getElementById('contr-cad-nome')||{}).value || emp.nome;
+      emp.cnpj = (document.getElementById('contr-cad-cnpj')||{}).value || '';
+      emp.contato = (document.getElementById('contr-cad-contato')||{}).value || '';
+      emp.email = (document.getElementById('contr-cad-email')||{}).value || '';
+      emp.escopo = (document.getElementById('contr-cad-escopo')||{}).value || '';
+      emp.contratoNum = (document.getElementById('contr-cad-contrato')||{}).value || '';
+      emp.contratoInicio = (document.getElementById('contr-cad-inicio')||{}).value || '';
+      emp.contratoFim = (document.getElementById('contr-cad-fim')||{}).value || '';
+      emp.mobilizacao = (document.getElementById('contr-cad-mob')||{}).value || '';
+      emp.obs = (document.getElementById('contr-cad-obs')||{}).value || '';
+      el.disabled = true; el.textContent = 'Salvando...';
+      (async () => {
+        try {
+          if(FILA_ON){ enfileirar('salvar', {aba:'Empresas', linha:emp}); render(); return; }
+          await api('salvar', {aba:'Empresas', linha:emp});
+          toast('Cadastro atualizado!'); await recarregarLeve(); render();
+        } catch(err){ toast('Erro: ' + err.message, 'bad'); el.disabled = false; el.textContent = 'Salvar cadastro'; }
+      })();
+    }
     else if(a==='contr-copiar-link'){
-      ev.preventDefault();
+      e.preventDefault();
       const url = el.dataset.url;
       if(navigator.clipboard) navigator.clipboard.writeText(url).then(() => toast('Link copiado!')).catch(() => { prompt('Copie o link:', url); });
       else prompt('Copie o link:', url);
@@ -7617,11 +7743,11 @@ document.addEventListener('click', async e => {
       const obras = selObras();
       const emps = (DB.Empresas||[]).filter(e => obras.indexOf(e.obra)>=0).sort((a2,b2) => a2.obra.localeCompare(b2.obra) || a2.nome.localeCompare(b2.nome));
       const tercs = DB.Terceiros||[];
-      let csv = 'Obra;Empresa;CNPJ;Escopo;Nº Contrato;Início;Fim;Mobilização;Aditivo;Situação;Efetivo ativo;Efetivo desmob.\n';
+      let csv = 'Obra;Empresa;CNPJ;Escopo;Nº Contrato;Início;Fim;Mobilização;Desligamento;Aditivo;Situação;Efetivo ativo;Efetivo desmob.\n';
       emps.forEach(e => {
         const ea = tercs.filter(t => t.empresaId === e.id && t.situacaoObra !== 'Desmobilizado').length;
         const ed = tercs.filter(t => t.empresaId === e.id && t.situacaoObra === 'Desmobilizado').length;
-        csv += [e.obra, e.nome, e.cnpj||'', e.escopo||'', e.contratoNum||'', brData(e.contratoInicio), brData(e.contratoFim), brData(e.dataMobilizacao||e.contratoInicio), e.aditivo||'Não', e.status||'', ea, ed].map(c => '"'+(String(c)||'').replace(/"/g,'""')+'"').join(';') + '\n';
+        csv += [e.obra, e.nome, e.cnpj||'', e.escopo||'', e.contratoNum||'', brData(e.contratoInicio), brData(e.contratoFim), brData(e.mobilizacao||e.contratoInicio), brData(e.desmobilizacao), e.aditivo||'Não', e.status||'', ea, ed].map(c => '"'+(String(c)||'').replace(/"/g,'""')+'"').join(';') + '\n';
       });
       const blob = new Blob(['﻿' + csv], {type:'text/csv;charset=utf-8;'});
       const url = URL.createObjectURL(blob);
@@ -7630,7 +7756,7 @@ document.addEventListener('click', async e => {
       URL.revokeObjectURL(url);
       toast('Planilha exportada!');
     }
-    else if(a==='docm-filtro-st'){ DOCM_FILTRO_STATUS = el.dataset.v; render(); }
+    else if(a==='docm-filtro-st'){ DOCM_FILTRO_STATUS = el.dataset.fv; render(); }
     else if(a==='docm-rel-filtrar'){
       DOCM_REL_MES = (document.getElementById('docm-rel-mes')||{}).value || '';
       DOCM_REL_OBRA = (document.getElementById('docm-rel-obra')||{}).value || '';
@@ -7727,12 +7853,8 @@ document.addEventListener('click', async e => {
       if(!emp) return;
       const novoEmail = (document.getElementById('docm-cad-email')||{}).value || '';
       const novoTel = (document.getElementById('docm-cad-tel')||{}).value || '';
-      const novoCC = (document.getElementById('docm-cad-cc')||{}).value || '';
-      const novoCCVal = (document.getElementById('docm-cad-ccval')||{}).value || '';
       emp.email = novoEmail.trim();
       emp.telefone = novoTel.trim();
-      emp.convencaoColetiva = novoCC.trim();
-      emp.convencaoValidade = novoCCVal;
       el.disabled = true; el.textContent = 'Salvando...';
       (async () => {
         try {
