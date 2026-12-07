@@ -5874,7 +5874,7 @@ MOD.DocsMensais = {nome:'Documentos mensais', sing:'documento mensal', semFiltro
   padrao:() => ({obra:F.obra, mes:hojeISO().slice(0,7), status:'Pendente'})
 };
 
-let DOCM_SUB = 'painel', DOCM_JANELA = '', DOCM_JANELA_EMP = {}, DOCM_ITENS = null, DOCM_FICHA = null, DOCM_MES_FILTRO = '', DOCM_FILTRO_STATUS = 'todas';
+let DOCM_SUB = 'painel', DOCM_JANELA = '', DOCM_JANELA_EMP = {}, DOCM_ITENS = null, DOCM_FICHA = null, DOCM_MES_FILTRO = '', DOCM_FILTRO_STATUS = 'todas', DOCM_REL_MES = '', DOCM_REL_OBRA = '';
 async function docmCarregarJanela(){
   if(DOCM_JANELA !== '' || Object.keys(DOCM_JANELA_EMP).length) return;
   try { const r = await api('docmJanelaGet'); DOCM_JANELA = r.mes || ''; DOCM_JANELA_EMP = r.porEmpresa || {}; } catch(e){}
@@ -5912,11 +5912,12 @@ function vDocMensal(){
   docmCarregarJanela(); docmCarregarItens();
   if(DOCM_FICHA) return vDocMFicha();
   const obras = selObras();
-  const tabs = [['painel','Painel'],['empresas','Empresas']];
+  const tabs = [['painel','Painel'],['empresas','Empresas'],['relatorio','Relatórios']];
   const abas = tabs.map(t => `<a data-act="docm-sub" data-s="${t[0]}" class="st-b ${DOCM_SUB===t[0]?'on':''}">${t[1]}</a>`).join('');
   let corpo = '';
   if(DOCM_SUB === 'painel') corpo = vDocMPainel(obras);
   else if(DOCM_SUB === 'empresas') corpo = vDocMEmpLista(obras);
+  else if(DOCM_SUB === 'relatorio') corpo = vDocMRelatorio(obras);
   return `<h2>Documentação mensal</h2>${filtroBar()}<div class="sub-tabs" style="margin:10px 0">${abas}</div>${corpo}`;
 }
 
@@ -6011,6 +6012,86 @@ function vDocMPainel(obras){
       <td><input type="month" class="docm-janela-emp" data-eid="${esc(e.id)}" value="${esc(e.mesRef)}" style="padding:3px;border:1px solid #ccc;border-radius:4px;font-size:.8rem;width:140px"> <button class="btn ghost sm" data-act="docm-janela-emp" data-eid="${esc(e.id)}">Salvar</button></td></tr>`;
   }).join('')}</tbody></table>` : '<p class="vazio">Nenhuma empresa ativa. Cadastre empresas na aba Terceiros.</p>'}
   ${docmEditorItensHtml()}`;
+}
+
+function vDocMRelatorio(obras){
+  // filtros
+  const mesRef = docmMesRefGeral();
+  const mesSel = DOCM_REL_MES || mesRef;
+  const obraSel = DOCM_REL_OBRA || '';
+  const obrasUnicas = [...new Set(obras)].sort();
+
+  // filtrar dados
+  const emps = (DB.Empresas||[]).filter(e => e.status==='Ativa' && obras.indexOf(e.obra)>=0 && (!obraSel || e.obra===obraSel));
+  const docs = DB.DocsMensais||[];
+
+  // montar relatório
+  const linhas = [];
+  emps.forEach(e => {
+    const mr = mesSel;
+    const edocs = docs.filter(d => d.empresaId === e.id && d.mes === mr);
+    const nomes = docmItensNomes();
+    nomes.forEach(cat => {
+      const d = edocs.find(x => x.categoria === cat);
+      const st = d ? d.status : 'Pendente';
+      if(st === 'Aprovado' || st === 'Não se aplica') return;
+      linhas.push({obra: e.obra, empresa: e.nome, empresaId: e.id, categoria: cat, status: st || 'Pendente', obs: d ? (d.justificativa||d.motivo||'') : ''});
+    });
+  });
+
+  // agrupar por obra
+  const porObra = {};
+  linhas.forEach(l => { if(!porObra[l.obra]) porObra[l.obra] = []; porObra[l.obra].push(l); });
+  const obraKeys = Object.keys(porObra).sort();
+
+  let filtroHtml = `<div class="card" style="margin-bottom:16px">
+    <h3 style="margin:0 0 8px">📊 Relatório de pendências</h3>
+    <div style="display:flex;gap:12px;flex-wrap:wrap;align-items:end">
+      <label style="font-size:.85rem"><b>Mês referência</b><br><input type="month" id="docm-rel-mes" value="${esc(mesSel)}" style="padding:6px 8px;border:1px solid #ccc;border-radius:6px"></label>
+      <label style="font-size:.85rem"><b>Obra</b><br><select id="docm-rel-obra" style="padding:6px 8px;border:1px solid #ccc;border-radius:6px">
+        <option value="">Todas as obras</option>
+        ${obrasUnicas.map(o => `<option value="${esc(o)}" ${o===obraSel?'selected':''}>${esc(o)}</option>`).join('')}
+      </select></label>
+      <button class="btn sm" data-act="docm-rel-filtrar">🔍 Filtrar</button>
+      <button class="btn ghost sm" data-act="docm-rel-exportar" style="margin-left:auto">📥 Exportar CSV</button>
+    </div>
+  </div>`;
+
+  if(!linhas.length){
+    return filtroHtml + `<div class="card"><p class="vazio" style="margin:0">✅ Nenhuma pendência encontrada para ${nomeMes(mesSel)}${obraSel ? ' na obra ' + obraSel : ''}.</p></div>`;
+  }
+
+  let tabelaHtml = `<div class="card" style="padding:0;overflow:auto">
+    <div style="padding:12px 16px;border-bottom:1px solid #e0e0e0;display:flex;align-items:center;gap:8px">
+      <b>${linhas.length} pendência(s)</b> em ${nomeMes(mesSel)}${obraSel ? ' — ' + obraSel : ''} — ${emps.length} empresa(s)
+    </div>
+    <table class="crud" style="margin:0"><thead><tr><th>Obra</th><th>Empresa</th><th>Documento</th><th>Status</th><th>Observação</th><th></th></tr></thead><tbody>`;
+
+  obraKeys.forEach(obra => {
+    porObra[obra].forEach(l => {
+      tabelaHtml += `<tr><td>${esc(l.obra)}</td><td><b>${esc(l.empresa)}</b></td><td>${esc(l.categoria)}</td>
+        <td>${chip(l.status, l.status==='Enviado'?'warn':l.status==='Reprovado'?'bad':'')}</td>
+        <td style="font-size:.8rem">${esc(l.obs)}</td>
+        <td><a href="#" data-act="docm-ficha" data-id="${esc(l.empresaId)}" class="link sm">Abrir ficha</a></td></tr>`;
+    });
+  });
+
+  tabelaHtml += `</tbody></table></div>`;
+
+  // resumo por obra
+  let resumoHtml = `<div class="card" style="margin-top:16px"><h3 style="margin:0 0 8px">Resumo por obra</h3>
+    <table class="crud"><thead><tr><th>Obra</th><th>Empresas c/ pendência</th><th>Docs pendentes</th><th>Enviados</th><th>Reprovados</th></tr></thead><tbody>`;
+  obraKeys.forEach(obra => {
+    const ls = porObra[obra];
+    const empsU = new Set(ls.map(l => l.empresaId));
+    const pend = ls.filter(l => l.status==='Pendente' || !l.status).length;
+    const env = ls.filter(l => l.status==='Enviado').length;
+    const repr = ls.filter(l => l.status==='Reprovado').length;
+    resumoHtml += `<tr><td><b>${esc(obra)}</b></td><td>${empsU.size}</td><td>${pend}</td><td>${env}</td><td>${repr}</td></tr>`;
+  });
+  resumoHtml += `</tbody></table></div>`;
+
+  return filtroHtml + tabelaHtml + resumoHtml;
 }
 
 function vDocMEmpLista(obras){
@@ -7449,6 +7530,35 @@ document.addEventListener('click', async e => {
     else if(a==='hub'){ SUBV[el.dataset.h] = el.dataset.s; render(); window.scrollTo(0,0); }
     else if(a==='contr-sub'){ CONTR_SUB = el.dataset.s; render(); }
     else if(a==='docm-filtro-st'){ DOCM_FILTRO_STATUS = el.dataset.v; render(); }
+    else if(a==='docm-rel-filtrar'){
+      DOCM_REL_MES = (document.getElementById('docm-rel-mes')||{}).value || '';
+      DOCM_REL_OBRA = (document.getElementById('docm-rel-obra')||{}).value || '';
+      render();
+    }
+    else if(a==='docm-rel-exportar'){
+      const mesF = DOCM_REL_MES || docmMesRefGeral();
+      const obraF = DOCM_REL_OBRA || '';
+      const obras = selObras();
+      const emps = (DB.Empresas||[]).filter(e => e.status==='Ativa' && obras.indexOf(e.obra)>=0 && (!obraF || e.obra===obraF));
+      const docs = DB.DocsMensais||[];
+      const nomes = docmItensNomes();
+      let csv = 'Obra;Empresa;Documento;Status;Observação\n';
+      emps.forEach(e => {
+        const edocs = docs.filter(d => d.empresaId === e.id && d.mes === mesF);
+        nomes.forEach(cat => {
+          const d = edocs.find(x => x.categoria === cat);
+          const st = d ? d.status : 'Pendente';
+          if(st === 'Aprovado' || st === 'Não se aplica') return;
+          csv += [e.obra, e.nome, cat, st || 'Pendente', (d ? (d.justificativa||d.motivo||'') : '')].map(c => '"'+(c||'').replace(/"/g,'""')+'"').join(';') + '\n';
+        });
+      });
+      const blob = new Blob(['﻿' + csv], {type:'text/csv;charset=utf-8;'});
+      const url = URL.createObjectURL(blob);
+      const a2 = document.createElement('a');
+      a2.href = url; a2.download = 'pendencias_' + mesF + (obraF ? '_' + obraF.replace(/\s+/g,'_') : '') + '.csv'; a2.click();
+      URL.revokeObjectURL(url);
+      toast('CSV exportado!');
+    }
     else if(a==='docm-lemb-add'){
       const txt = (document.getElementById('docm-lemb-txt')||{}).value || '';
       if(!txt.trim()){ toast('Digite o texto do lembrete.', true); return; }
