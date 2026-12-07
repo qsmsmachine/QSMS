@@ -4688,28 +4688,42 @@ function topoHTML(){
   const dataTxt = NOMES_DIA[d.getDay()] + ', ' + brData(hoje);
   const eu = {email:EU.email, cargo:EU.cargo, obras:EU.obras};
   const adm = EU.perfil === 'admin';
-  const meusAll = EU.cargo ? rotinaItens(eu, hoje, DB.RotinaRegs) : [];
+  const isDocM = EU.perfil === 'docmensal';
+  const meusAll = (!isDocM && EU.cargo) ? rotinaItens(eu, hoje, DB.RotinaRegs) : [];
   const meus = meusAll.filter(x => x.m.notificar !== 'Não');
   const pendMeus = meus.filter(x => !x.ok);
-  const atrAll = EU.cargo ? rotinaAtrasos(eu) : [];
+  const atrAll = (!isDocM && EU.cargo) ? rotinaAtrasos(eu) : [];
   const atr = atrAll.filter(x => x.m.notificar !== 'Não');
-  const insA = inspAbertos().sort((a, b) => a.prazo.localeCompare(b.prazo)), insV = insA.filter(inspVencido);
-  const exc = excVigentes();
-  const venc = vencItens(), vv = venc.filter(x => x.d < 0), v7 = venc.filter(x => x.d >= 0 && x.d <= 7), v30 = venc.filter(x => x.d > 7);
-  const cien = avPendCiencia();
+  const insA = isDocM ? [] : inspAbertos().sort((a, b) => a.prazo.localeCompare(b.prazo)), insV = insA.filter(inspVencido);
+  const exc = isDocM ? [] : excVigentes();
+  const venc = isDocM ? [] : vencItens(), vv = venc.filter(x => x.d < 0), v7 = venc.filter(x => x.d >= 0 && x.d <= 7), v30 = venc.filter(x => x.d > 7);
+  const cien = isDocM ? [] : avPendCiencia();
   const alSis = alertasSistema(selObras(), F.mes || mesISO());
-  const eq = adm ? (DB.Equipe || []).filter(u => u.ativo === 'Sim' && u.cargo).map(u => {
+  const eq = (adm && !isDocM) ? (DB.Equipe || []).filter(u => u.ativo === 'Sim' && u.cargo).map(u => {
     const its = rotinaItens(u, hoje, DB.RotinaRegs); return {u, its, pct:rotinaPct(its), atr:rotinaAtrasos(u).length}; }).filter(x => x.its.length).sort((a, b) => b.atr - a.atr || a.pct - b.pct) : [];
-  const camp = (DB.Campanhas || []).filter(x => (x.status === 'Planejada' || x.status === 'Em andamento') && diasEntre(hoje, x.dataSugerida) <= 14).sort((a, b) => a.dataSugerida.localeCompare(b.dataSugerida));
-  const nivel = (vv.length || v7.length || atr.length || insV.length) ? 'bad' : (pendMeus.length || v30.length || cien.length || insA.length || exc.length) ? 'warn' : 'ok';
+  const camp = isDocM ? [] : (DB.Campanhas || []).filter(x => (x.status === 'Planejada' || x.status === 'Em andamento') && diasEntre(hoje, x.dataSugerida) <= 14).sort((a, b) => a.dataSugerida.localeCompare(b.dataSugerida));
+  // docmensal: contar docs pendentes/enviados para nível
+  var _dmEnv = 0, _dmPend = 0, _dmRep = 0;
+  if(isDocM){
+    const _dAll = (DB.DocsMensais||[]).filter(x => selObras().indexOf(x.obra)>=0);
+    _dmEnv = _dAll.filter(d => d.status==='Enviado').length;
+    _dmPend = _dAll.filter(d => d.status==='Pendente' || !d.status).length;
+    _dmRep = _dAll.filter(d => d.status==='Reprovado').length;
+  }
+  const nivel = isDocM ? ((_dmPend || _dmRep) ? 'bad' : _dmEnv ? 'warn' : 'ok') : (vv.length || v7.length || atr.length || insV.length) ? 'bad' : (pendMeus.length || v30.length || cien.length || insA.length || exc.length) ? 'warn' : 'ok';
   const aberto = TOPO === true;
   const pm = rotinaPct(meus);
   const tag = (t, c, nav) => `<span class="tg ${c}${nav ? ' lk-tg' : ''}"${nav ? ' ' + nav : ''}>${t}</span>`;
   let head = `<div class="topo-h"><span class="tdata">${esc(dataTxt)}</span><span class="tags">`;
-  if(EU.cargo && meus.length) head += tag('Rotina ' + meus.filter(x => x.ok).length + '/' + meus.length, pendMeus.length ? 'warn' : 'ok');
+  if(!isDocM && EU.cargo && meus.length) head += tag('Rotina ' + meus.filter(x => x.ok).length + '/' + meus.length, pendMeus.length ? 'warn' : 'ok');
   if(atr.length) head += tag(atr.length + ' atrasada(s)', 'bad');
   const nPortal = podeEditar() ? portalFila().length : 0;
   if(nPortal) head += tag(nPortal + ' doc. do portal a conferir (Terceiros)', 'warn');
+  if(isDocM){
+    if(_dmEnv) head += tag(_dmEnv + ' doc. enviado(s) p/ analisar', 'warn');
+    if(_dmPend) head += tag(_dmPend + ' doc. pendente(s) de envio', 'bad');
+    if(_dmRep) head += tag(_dmRep + ' doc. reprovado(s)', 'bad');
+  }
   const insAnd = insA.filter(x => x.status === 'Em andamento');
   if(insAnd.length) head += tag(insAnd.length + ' em andamento', 'em', 'data-v="obras"');
   if(insA.length) head += tag(insA.length + ' inspeção(ões) em aberto', insV.length ? 'bad' : 'warn', 'data-v="obras"');
@@ -4720,19 +4734,30 @@ function topoHTML(){
   if(cien.length) head += tag('Avaliação p/ ciência', 'warn');
   if(alSis.length) head += tag(alSis.length + ' alerta(s) do sistema', 'warn');
   if(nivel === 'ok' && !alSis.length) head += tag('Tudo em dia', 'ok');
-  head += `</span><span class="topo-r"><button class="btn" data-act="lanc-novo">+ Lançar o dia</button><button class="btn ghost" data-act="insp-nova">+ Vistoria</button><button class="btn ghost sm" data-act="topo-tog">${aberto ? 'Fechar detalhes' : 'Detalhes'}</button></span></div>`;
+  head += `</span><span class="topo-r">${isDocM ? '' : '<button class="btn" data-act="lanc-novo">+ Lançar o dia</button><button class="btn ghost" data-act="insp-nova">+ Vistoria</button>'}<button class="btn ghost sm" data-act="topo-tog">${aberto ? 'Fechar detalhes' : 'Detalhes'}</button></span></div>`;
   const fbar = `<div class="topo-frase">💡 <em>${esc(fraseDia())}</em></div>`;
   if(!aberto) return `<div class="topo ${nivel}">${head}${fbar}</div>`;
   let corpo = '';
   if(alSis.length) corpo += `<div class="topo-s"><h4>Alertas do sistema (${alSis.length}) <button class="btn ghost sm" data-act="disp-todos" style="margin-left:8px;font-size:11px">Dispensar todos por hoje</button></h4><div class="avisos">${alSis.join('')}</div></div>`;
-  if(EU.cargo){
-    corpo += `<div class="topo-s"><h4>Minha rotina de hoje — ${esc(EU.cargo)}</h4>${meus.length ? `<div class="bar" style="margin:4px 0 8px"><i style="width:${pm || 0}%;background:${corP(pm)}"></i></div><div class="pills">${meus.map(x => {
-      const c = x.ok ? 'ok' : (!x.diaria && !x.quinz && diaSem(hoje) >= 4) ? 'bad' : 'warn';
-      const bt = x.ok ? '' : x.insp ? `<button class="btn sm" data-act="insp-nova">Inspecionar</button>` : x.lanc ? `<button class="btn sm" data-act="lanc-novo" data-o="${esc(x.obra)}">Lançar</button>` : `<button class="btn sm" data-act="rot-fazer" data-m="${esc(x.m.id)}" data-o="${esc(x.obra)}">Registrar</button>`;
-      return `<span class="rp ${c}"><b>${esc(x.m.tarefa)}</b>${x.obra ? ' · ' + esc(x.obra) : ''} <em>${x.feito}/${x.meta}${x.diaria ? ' hoje' : x.quinz ? ' na quinzena' : ' na semana'}</em>${bt}${x.ok ? '' : `<button class="btn ghost sm" data-act="rot-na" data-m="${esc(x.m.id)}" data-o="${esc(x.obra)}" data-d="" title="Não se aplica: conclui a pendência">N/A</button>`}</span>`;
-    }).join('')}</div>` : '<p class="cont">Sem tarefas de rotina hoje.</p>'}</div>`;
-  } else if(!adm){
-    corpo += `<div class="topo-s"><h4>Minha rotina</h4><p class="cont">Peça ao administrador para definir seu cargo e suas obras (Administração → Usuários).</p></div>`;
+  if(isDocM){
+    if(_dmEnv || _dmPend || _dmRep){
+      corpo += `<div class="topo-s"><h4>📋 Documentação mensal</h4><ul class="vl">`;
+      if(_dmEnv) corpo += `<li class="warn"><button class="lk" data-v="docm">${_dmEnv} documento(s) enviado(s) aguardando análise</button></li>`;
+      if(_dmPend) corpo += `<li class="bad"><button class="lk" data-v="docm">${_dmPend} documento(s) pendente(s) de envio — cobrar empresas</button></li>`;
+      if(_dmRep) corpo += `<li class="bad"><button class="lk" data-v="docm">${_dmRep} documento(s) reprovado(s) — reenvio necessário</button></li>`;
+      corpo += `</ul></div>`;
+    }
+  }
+  if(!isDocM){
+    if(EU.cargo){
+      corpo += `<div class="topo-s"><h4>Minha rotina de hoje — ${esc(EU.cargo)}</h4>${meus.length ? `<div class="bar" style="margin:4px 0 8px"><i style="width:${pm || 0}%;background:${corP(pm)}"></i></div><div class="pills">${meus.map(x => {
+        const c = x.ok ? 'ok' : (!x.diaria && !x.quinz && diaSem(hoje) >= 4) ? 'bad' : 'warn';
+        const bt = x.ok ? '' : x.insp ? `<button class="btn sm" data-act="insp-nova">Inspecionar</button>` : x.lanc ? `<button class="btn sm" data-act="lanc-novo" data-o="${esc(x.obra)}">Lançar</button>` : `<button class="btn sm" data-act="rot-fazer" data-m="${esc(x.m.id)}" data-o="${esc(x.obra)}">Registrar</button>`;
+        return `<span class="rp ${c}"><b>${esc(x.m.tarefa)}</b>${x.obra ? ' · ' + esc(x.obra) : ''} <em>${x.feito}/${x.meta}${x.diaria ? ' hoje' : x.quinz ? ' na quinzena' : ' na semana'}</em>${bt}${x.ok ? '' : `<button class="btn ghost sm" data-act="rot-na" data-m="${esc(x.m.id)}" data-o="${esc(x.obra)}" data-d="" title="Não se aplica: conclui a pendência">N/A</button>`}</span>`;
+      }).join('')}</div>` : '<p class="cont">Sem tarefas de rotina hoje.</p>'}</div>`;
+    } else if(!adm){
+      corpo += `<div class="topo-s"><h4>Minha rotina</h4><p class="cont">Peça ao administrador para definir seu cargo e suas obras (Administração → Usuários).</p></div>`;
+    }
   }
   if(atr.length){
     corpo += `<div class="topo-s"><h4>Pendências acumuladas (${atr.length})</h4><p class="cont" style="margin:0 0 4px">O que ficou sem lançar nos últimos ${ROT_JANELA} dias continua aqui até ser feito. Toque para lançar na data certa.${adm ? ' <button class="btn ghost sm" data-act="rot-marco">Zerar tudo (marco hoje)</button>' : ''}</p><div class="pills">${atr.slice(0, 10).map(x => {
