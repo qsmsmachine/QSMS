@@ -6103,6 +6103,18 @@ function vDocMFicha(){
   cobrarHtml += `</div>`;
   if(e.email) cobrarHtml += `<p class="cont" style="margin:0;font-size:.82rem">E-mail: <b>${esc(e.email)}</b></p>`;
   else cobrarHtml += `<p class="cont" style="margin:0;font-size:.82rem;color:var(--bad)">⚠ E-mail não cadastrado. Preencha no campo "Cadastro da empresa" acima para enviar cobranças por e-mail.</p>`;
+  // isenção mensal
+  const docsRefIsent = docsRef.filter(d => d.status === 'Não se aplica' && d.justificativa && d.justificativa.indexOf('Isenta') >= 0);
+  const jaIsenta = docsRefIsent.length > 0 && docsRefIsent.length === tRef;
+  if(pode){
+    cobrarHtml += `<div style="margin-top:8px;padding-top:8px;border-top:1px solid #e0e0e0">`;
+    if(jaIsenta){
+      cobrarHtml += `<span>${chip('Empresa isenta neste mês', 'ok')}</span> <button class="btn ghost sm" data-act="docm-revogar-isencao" data-eid="${esc(eid)}" data-mes="${esc(mesRef)}" style="color:var(--bad)">Revogar isenção</button>`;
+    } else {
+      cobrarHtml += `<button class="btn ghost sm" data-act="docm-isentar" data-eid="${esc(eid)}" data-mes="${esc(mesRef)}" data-enome="${esc(e.nome)}">🛡️ Isentar empresa neste mês (${nomeMes(mesRef)})</button>`;
+    }
+    cobrarHtml += `</div>`;
+  }
   cobrarHtml += '</div>';
 
   // filtro de meses
@@ -6190,11 +6202,16 @@ function vDocMFicha(){
   const isDocM = EU.perfil === 'docmensal';
   let cadHtml = '';
   if(isDocM || pode){
+    const ccVal = e.convencaoValidade || '';
+    const ccVenc = ccVal && ccVal <= hojeISO();
     cadHtml = `<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 8px">📋 Cadastro da empresa</h3>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;max-width:600px">
         <label style="font-size:.85rem"><b>E-mail</b><br><input type="email" id="docm-cad-email" value="${esc(e.email||'')}" placeholder="email@empresa.com" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"></label>
         <label style="font-size:.85rem"><b>Telefone</b><br><input type="tel" id="docm-cad-tel" value="${esc(e.telefone||'')}" placeholder="(11) 99999-9999" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"></label>
+        <label style="font-size:.85rem"><b>Convenção coletiva</b><br><input type="text" id="docm-cad-cc" value="${esc(e.convencaoColetiva||'')}" placeholder="Nº ou nome da convenção" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"></label>
+        <label style="font-size:.85rem"><b>Validade da convenção</b><br><input type="date" id="docm-cad-ccval" value="${esc(ccVal)}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px${ccVenc ? ';border-color:var(--bad);color:var(--bad)' : ''}"></label>
       </div>
+      ${ccVenc ? '<p style="margin:4px 0 0;font-size:.82rem;color:var(--bad)">⚠ Convenção coletiva vencida em ' + brData(ccVal) + ' — solicitar renovação.</p>' : ''}
       <div style="margin-top:8px"><button class="btn sm" data-act="docm-cad-salvar" data-eid="${esc(eid)}">Salvar cadastro</button></div>
     </div>`;
   }
@@ -7454,14 +7471,57 @@ document.addEventListener('click', async e => {
       arr = arr.filter(x => x.id !== lid);
       localStorage.setItem(lk, JSON.stringify(arr)); toast('Lembrete removido'); render();
     }
+    else if(a==='docm-isentar'){
+      const eid = el.dataset.eid, mes = el.dataset.mes, enome = el.dataset.enome;
+      if(!confirm('Isentar ' + enome + ' de enviar documentos em ' + nomeMes(mes) + '?\n\nTodos os docs pendentes deste mês serão marcados como "Não se aplica".')) return;
+      const nomes = docmItensNomes();
+      const existentes = (DB.DocsMensais||[]).filter(d => d.empresaId === eid && d.mes === mes);
+      const linhas = [];
+      nomes.forEach(cat => {
+        const ex = existentes.find(d => d.categoria === cat);
+        if(ex){
+          if(ex.status !== 'Não se aplica'){ ex.status = 'Não se aplica'; ex.justificativa = 'Isenta neste mês'; ex.analisadoPor = EU.nome; linhas.push(ex); }
+        } else {
+          linhas.push({empresaId:eid, obra:(DB.Empresas||[]).find(x=>x.id===eid)?.obra||'', mes, categoria:cat, status:'Não se aplica', justificativa:'Isenta neste mês', analisadoPor:EU.nome});
+        }
+      });
+      if(!linhas.length){ toast('Empresa já totalmente isenta.'); return; }
+      el.disabled = true; el.textContent = 'Isentando...';
+      (async () => {
+        try {
+          if(FILA_ON){ enfileirar('salvarLote', {aba:'DocsMensais', linhas}); render(); return; }
+          await api('salvarLote', {aba:'DocsMensais', linhas});
+          toast('Empresa isenta em ' + nomeMes(mes) + '!'); await recarregarLeve(); render();
+        } catch(e){ toast('Erro: ' + e.message, 'bad'); el.disabled = false; el.textContent = 'Isentar'; }
+      })();
+    }
+    else if(a==='docm-revogar-isencao'){
+      const eid = el.dataset.eid, mes = el.dataset.mes;
+      if(!confirm('Revogar isenção? Os docs voltarão a status "Pendente".')) return;
+      const docs = (DB.DocsMensais||[]).filter(d => d.empresaId === eid && d.mes === mes && d.status === 'Não se aplica' && d.justificativa && d.justificativa.indexOf('Isenta') >= 0);
+      if(!docs.length){ toast('Nenhum doc isento encontrado.'); return; }
+      docs.forEach(d => { d.status = 'Pendente'; d.justificativa = ''; });
+      el.disabled = true; el.textContent = 'Revogando...';
+      (async () => {
+        try {
+          if(FILA_ON){ enfileirar('salvarLote', {aba:'DocsMensais', linhas:docs}); render(); return; }
+          await api('salvarLote', {aba:'DocsMensais', linhas:docs});
+          toast('Isenção revogada!'); await recarregarLeve(); render();
+        } catch(e){ toast('Erro: ' + e.message, 'bad'); el.disabled = false; el.textContent = 'Revogar'; }
+      })();
+    }
     else if(a==='docm-cad-salvar'){
       const eid = el.dataset.eid;
       const emp = (DB.Empresas||[]).find(x => x.id === eid);
       if(!emp) return;
       const novoEmail = (document.getElementById('docm-cad-email')||{}).value || '';
       const novoTel = (document.getElementById('docm-cad-tel')||{}).value || '';
+      const novoCC = (document.getElementById('docm-cad-cc')||{}).value || '';
+      const novoCCVal = (document.getElementById('docm-cad-ccval')||{}).value || '';
       emp.email = novoEmail.trim();
       emp.telefone = novoTel.trim();
+      emp.convencaoColetiva = novoCC.trim();
+      emp.convencaoValidade = novoCCVal;
       el.disabled = true; el.textContent = 'Salvando...';
       (async () => {
         try {
