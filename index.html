@@ -5948,6 +5948,52 @@ function vDocMPainel(obras){
   const okGeral = aprovGeral + naGeral;
   const pct = totalGeral ? Math.round(okGeral / totalGeral * 100) : 0;
 
+  // --- Agenda / Lembretes (localStorage) ---
+  const lkLemb = 'qsms_docm_lembretes';
+  let lembs = [];
+  try { lembs = JSON.parse(localStorage.getItem(lkLemb) || '[]'); } catch(e){}
+  const hj = new Date().toISOString().slice(0,10);
+  const lembAtivos = lembs.filter(l => !l.feito);
+  const lembVencidos = lembAtivos.filter(l => l.data && l.data <= hj);
+  const lembProx = lembAtivos.filter(l => l.data && l.data > hj).sort((a,b) => a.data.localeCompare(b.data));
+  const lembSemData = lembAtivos.filter(l => !l.data);
+
+  let agendaHtml = `<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 8px">📅 Agenda / Lembretes</h3>`;
+  if(lembVencidos.length){
+    agendaHtml += `<div style="margin-bottom:8px"><b style="color:var(--bad)">⚠ Vencido(s):</b><ul class="vl" style="margin:4px 0 0 0">`;
+    lembVencidos.forEach(l => {
+      agendaHtml += `<li class="bad" style="display:flex;align-items:center;gap:6px"><span style="flex:1">${esc(l.texto)} <small>(${brData(l.data)})</small></span>
+        <button class="btn ghost sm" data-act="docm-lemb-feito" data-lid="${esc(l.id)}" style="font-size:.75rem">✓ Feito</button>
+        <button class="btn ghost sm" data-act="docm-lemb-del" data-lid="${esc(l.id)}" style="font-size:.75rem;color:var(--bad)">✕</button></li>`;
+    });
+    agendaHtml += `</ul></div>`;
+  }
+  if(lembProx.length){
+    agendaHtml += `<div style="margin-bottom:8px"><b>Próximos:</b><ul class="vl" style="margin:4px 0 0 0">`;
+    lembProx.slice(0,5).forEach(l => {
+      agendaHtml += `<li style="display:flex;align-items:center;gap:6px"><span style="flex:1">${esc(l.texto)} <small>(${brData(l.data)})</small></span>
+        <button class="btn ghost sm" data-act="docm-lemb-feito" data-lid="${esc(l.id)}" style="font-size:.75rem">✓ Feito</button>
+        <button class="btn ghost sm" data-act="docm-lemb-del" data-lid="${esc(l.id)}" style="font-size:.75rem;color:var(--bad)">✕</button></li>`;
+    });
+    if(lembProx.length > 5) agendaHtml += `<li class="cont">…e mais ${lembProx.length - 5}</li>`;
+    agendaHtml += `</ul></div>`;
+  }
+  if(lembSemData.length){
+    agendaHtml += `<div style="margin-bottom:8px"><b>Sem data:</b><ul class="vl" style="margin:4px 0 0 0">`;
+    lembSemData.forEach(l => {
+      agendaHtml += `<li style="display:flex;align-items:center;gap:6px"><span style="flex:1">${esc(l.texto)}</span>
+        <button class="btn ghost sm" data-act="docm-lemb-feito" data-lid="${esc(l.id)}" style="font-size:.75rem">✓ Feito</button>
+        <button class="btn ghost sm" data-act="docm-lemb-del" data-lid="${esc(l.id)}" style="font-size:.75rem;color:var(--bad)">✕</button></li>`;
+    });
+    agendaHtml += `</ul></div>`;
+  }
+  if(!lembAtivos.length) agendaHtml += `<p class="cont" style="margin:0 0 8px">Nenhum lembrete ativo.</p>`;
+  agendaHtml += `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:end">
+    <label style="font-size:.85rem;flex:1;min-width:200px"><b>Novo lembrete</b><br><input type="text" id="docm-lemb-txt" placeholder="Ex: cobrar empresa X" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px"></label>
+    <label style="font-size:.85rem"><b>Data</b><br><input type="date" id="docm-lemb-data" style="padding:6px 8px;border:1px solid #ccc;border-radius:6px"></label>
+    <button class="btn sm" data-act="docm-lemb-add" style="margin-bottom:1px">+ Adicionar</button>
+  </div></div>`;
+
   return `<div class="grid">
     ${kpi('Conformidade mensal', pct + '%', '', okGeral === totalGeral && totalGeral ? 'ok' : pct >= 70 ? 'warn' : 'bad')}
     ${kpi('Documentos', totalGeral, `${aprovGeral} aprovado(s)${naGeral ? ', ' + naGeral + ' N/A' : ''}`, 'info')}
@@ -5956,6 +6002,7 @@ function vDocMPainel(obras){
     ${kpi('Empresas ativas', emps.length, '', 'info')}
     ${kpi('Terceiros', tercAtiv, `${tercInat} desmobilizado(s)`, 'info')}
   </div>
+  ${agendaHtml}
   <h3>Situação por empresa</h3>
   ${empRows.length ? `<table class="crud"><thead><tr><th>Obra</th><th>Empresa</th><th>Mês cobrado</th><th>Total</th><th>Aprov.</th><th>N/A</th><th>Enviados</th><th>Reprov.</th><th>Pend.</th><th>%</th><th>Janela</th></tr></thead><tbody>${empRows.map(e => {
     const pc = e.total ? Math.round((e.aprovados + e.na) / e.total * 100) : 0;
@@ -6055,7 +6102,7 @@ function vDocMFicha(){
   }
   cobrarHtml += `</div>`;
   if(e.email) cobrarHtml += `<p class="cont" style="margin:0;font-size:.82rem">E-mail: <b>${esc(e.email)}</b></p>`;
-  else cobrarHtml += `<p class="cont" style="margin:0;font-size:.82rem;color:var(--bad)">⚠ E-mail não cadastrado. Cadastre na aba Terceiros para enviar cobranças.</p>`;
+  else cobrarHtml += `<p class="cont" style="margin:0;font-size:.82rem;color:var(--bad)">⚠ E-mail não cadastrado. Preencha no campo "Cadastro da empresa" acima para enviar cobranças por e-mail.</p>`;
   cobrarHtml += '</div>';
 
   // filtro de meses
@@ -7385,6 +7432,28 @@ document.addEventListener('click', async e => {
     else if(a==='hub'){ SUBV[el.dataset.h] = el.dataset.s; render(); window.scrollTo(0,0); }
     else if(a==='contr-sub'){ CONTR_SUB = el.dataset.s; render(); }
     else if(a==='docm-filtro-st'){ DOCM_FILTRO_STATUS = el.dataset.v; render(); }
+    else if(a==='docm-lemb-add'){
+      const txt = (document.getElementById('docm-lemb-txt')||{}).value || '';
+      if(!txt.trim()){ toast('Digite o texto do lembrete.', true); return; }
+      const dt = (document.getElementById('docm-lemb-data')||{}).value || '';
+      const lk = 'qsms_docm_lembretes';
+      let arr = []; try { arr = JSON.parse(localStorage.getItem(lk) || '[]'); } catch(e){}
+      arr.push({id: Date.now().toString(36), texto: txt.trim(), data: dt || '', feito: false, criadoEm: new Date().toISOString()});
+      localStorage.setItem(lk, JSON.stringify(arr));
+      toast('Lembrete adicionado!'); render();
+    }
+    else if(a==='docm-lemb-feito'){
+      const lid = el.dataset.lid, lk = 'qsms_docm_lembretes';
+      let arr = []; try { arr = JSON.parse(localStorage.getItem(lk) || '[]'); } catch(e){}
+      const it = arr.find(x => x.id === lid); if(it) it.feito = true;
+      localStorage.setItem(lk, JSON.stringify(arr)); toast('Lembrete concluído!'); render();
+    }
+    else if(a==='docm-lemb-del'){
+      const lid = el.dataset.lid, lk = 'qsms_docm_lembretes';
+      let arr = []; try { arr = JSON.parse(localStorage.getItem(lk) || '[]'); } catch(e){}
+      arr = arr.filter(x => x.id !== lid);
+      localStorage.setItem(lk, JSON.stringify(arr)); toast('Lembrete removido'); render();
+    }
     else if(a==='docm-cad-salvar'){
       const eid = el.dataset.eid;
       const emp = (DB.Empresas||[]).find(x => x.id === eid);
