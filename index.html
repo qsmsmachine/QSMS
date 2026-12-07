@@ -596,7 +596,7 @@ const minhasAbas = () => {
 function navPode(k){
   if(k === 'lanc' || k === 'ind') return false;                          // v63: agora sub-abas da Central de ações (não aparecem no menu)
   const p = EU.perfil, ma = minhasAbas();
-  if(k === 'acoes') return p !== 'administrativo';                       // Central de ações: todos menos o administrativo
+  if(k === 'acoes') return p !== 'administrativo' && p !== 'docmensal';   // Central de ações: todos menos administrativo e docmensal
   if(ma && p !== 'gerencia' && p !== 'administrativo' && p !== 'contratos' && p !== 'docmensal'){
     if(k === 'adm' || k === 'tst') return false;                        // usuários, obras, backup e avaliação dos TST: só coordenação
     if(k === 'minha') return !!EU.funcId;
@@ -606,7 +606,7 @@ function navPode(k){
   if(p === 'gerencia') return k === 'acoes' || k === 'dash' || k === 'docm';    // gerência (legado) = indicadores via Central de ações + doc mensal
   if(p === 'leitor') return k === 'acoes' || k === 'dash' || k === 'docm';      // Gerência (consulta) = indicadores + visão geral + doc mensal
   if(p === 'contratos') return k === 'dash' || k === 'obras' || k === 'acoes' || k === 'contr';
-  if(p === 'docmensal') return k === 'dash' || k === 'obras' || k === 'docm';
+  if(p === 'docmensal') return k === 'docm';
   if(p === 'administrativo') return k === 'obras' || k === 'docm';
   if(p === 'admin') return k !== 'minha';
   // editor (TST)
