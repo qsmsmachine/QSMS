@@ -5902,15 +5902,7 @@ function vDocMPainel(obras){
   const tercAtiv = (DB.Terceiros||[]).filter(x => obras.indexOf(x.obra)>=0 && x.situacaoObra !== 'Desmobilizado').length;
   const tercInat = (DB.Terceiros||[]).filter(x => obras.indexOf(x.obra)>=0 && x.situacaoObra === 'Desmobilizado').length;
 
-  // janela de cobrança geral
-  const janelaHtml = `<div class="card" style="margin-bottom:12px">
-    <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:8px">
-      <b>📅 Janela de cobrança geral:</b> <input type="month" id="docm-janela" value="${esc(mesRef)}" style="padding:6px;border:1px solid #ccc;border-radius:6px">
-      <button class="btn sm" data-act="docm-janela-salvar">Alterar para todas</button>
-      <span class="cont">Padrão: <b>${nomeMes(mesRef)}</b>. Empresas sem janela própria usam esta.</span>
-    </div>
-    <p class="cont" style="margin:0;font-size:.82rem">Para alterar a janela de uma empresa específica, use a tabela abaixo.</p>
-  </div>`;
+  // janela de cobrança removida do painel — agora cada empresa tem sua janela na ficha
 
   // KPIs considerando janela de cada empresa
   let totalGeral = 0, aprovGeral = 0, envGeral = 0, reprGeral = 0, pendGeral = 0, naGeral = 0;
@@ -5931,7 +5923,7 @@ function vDocMPainel(obras){
   const okGeral = aprovGeral + naGeral;
   const pct = totalGeral ? Math.round(okGeral / totalGeral * 100) : 0;
 
-  return `${janelaHtml}<div class="kpis">
+  return `<div class="grid">
     ${kpi('Conformidade mensal', pct + '%', '', okGeral === totalGeral && totalGeral ? 'ok' : pct >= 70 ? 'warn' : 'bad')}
     ${kpi('Documentos', totalGeral, `${aprovGeral} aprovado(s)${naGeral ? ', ' + naGeral + ' N/A' : ''}`, 'info')}
     ${kpi('Enviados p/ análise', envGeral, `${reprGeral} reprovado(s)`, envGeral ? 'warn' : 'info')}
@@ -6002,7 +5994,14 @@ function vDocMFicha(){
   if(PLINKS === null) portalLinks();
   const pl = PLINKS ? PLINKS[eid] : null;
   const pu = pl ? urlPortal(pl.token) : '';
+  const temPropria = !!DOCM_JANELA_EMP[eid];
   let cobrarHtml = `<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 8px">📨 Cobrança e portal</h3>`;
+  cobrarHtml += `<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px">
+    <label style="font-size:.85rem"><b>Mês de cobrança:</b></label>
+    <input type="month" class="docm-janela-emp" data-eid="${esc(eid)}" value="${esc(mesRef)}" style="padding:4px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem">
+    <button class="btn sm" data-act="docm-janela-emp" data-eid="${esc(eid)}">Salvar</button>
+    <span class="cont" style="font-size:.8rem">${temPropria ? 'Janela própria' : 'Usando janela padrão'}</span>
+  </div>`;
   cobrarHtml += `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:8px">`;
   if(!tRef && pode) cobrarHtml += `<button class="btn sm" data-act="docm-solicitar" data-eid="${esc(e.id)}" data-enome="${esc(e.nome)}" data-eobra="${esc(e.obra)}">Solicitar docs (${nomeMes(mesRef)})</button>`;
   if(pl){
