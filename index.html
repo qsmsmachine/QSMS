@@ -5942,11 +5942,15 @@ function vDocMPainel(obras){
 }
 
 function vDocMEmpLista(obras){
-  const emps = (DB.Empresas||[]).filter(e => e.status==='Ativa' && obras.indexOf(e.obra)>=0).sort((a,b) => a.obra.localeCompare(b.obra) || a.nome.localeCompare(b.nome));
+  const emps = (DB.Empresas||[]).filter(e => obras.indexOf(e.obra)>=0).sort((a,b) => {
+    if(a.status !== b.status) return a.status==='Ativa' ? -1 : 1;
+    return a.obra.localeCompare(b.obra) || a.nome.localeCompare(b.nome);
+  });
   const docs = DB.DocsMensais||[];
+  const tercs = DB.Terceiros||[];
   let html = `<div class="nota">Clique em <b>Abrir ficha</b> para analisar os documentos mensais da empresa, aprovar, reprovar ou excluir documentos.</div>`;
-  if(!emps.length) return html + '<p class="vazio">Nenhuma empresa ativa. Cadastre empresas na aba Terceiros.</p>';
-  html += `<table class="crud"><thead><tr><th>Obra</th><th>Empresa</th><th>E-mail</th><th>Mês ref.</th><th>Docs</th><th>Aprov.</th><th>Enviados</th><th>Pend.</th><th>%</th><th></th></tr></thead><tbody>`;
+  if(!emps.length) return html + '<p class="vazio">Nenhuma empresa cadastrada.</p>';
+  html += `<table class="crud"><thead><tr><th>Obra</th><th>Empresa</th><th>Status</th><th>E-mail</th><th>Efetivo</th><th>Mês ref.</th><th>Docs</th><th>Aprov.</th><th>Enviados</th><th>Pend.</th><th>%</th><th></th></tr></thead><tbody>`;
   emps.forEach(e => {
     const mr = docmMesRefEmp(e.id);
     const edocs = docs.filter(d => d.empresaId === e.id && d.mes === mr);
@@ -5956,7 +5960,11 @@ function vDocMEmpLista(obras){
     const pe = edocs.filter(d => d.status==='Pendente' || !d.status).length;
     const rp = edocs.filter(d => d.status==='Reprovado').length;
     const okN = ap + na, pc = t ? Math.round(okN / t * 100) : 0;
-    html += `<tr><td>${esc(e.obra)}</td><td><b>${esc(e.nome)}</b></td><td>${esc(e.email||'—')}</td>
+    const efAtiv = tercs.filter(x => x.empresaId === e.id && x.situacaoObra !== 'Desmobilizado').length;
+    const efInat = tercs.filter(x => x.empresaId === e.id && x.situacaoObra === 'Desmobilizado').length;
+    html += `<tr${e.status!=='Ativa' ? ' style="opacity:.6"' : ''}><td>${esc(e.obra)}</td><td><b>${esc(e.nome)}</b></td>
+      <td>${chip(e.status||'—', e.status==='Ativa'?'ok':'')}</td><td>${esc(e.email||'—')}</td>
+      <td>${efAtiv} ativo(s)${efInat ? ', '+efInat+' desm.' : ''}</td>
       <td>${nomeMes(mr)}</td><td>${t || '—'}</td><td>${ap}${na ? '+'+na+'N/A' : ''}</td>
       <td>${en}${rp ? ' <span style="color:var(--bad)">'+rp+' repr.</span>' : ''}</td><td>${pe}</td>
       <td>${t ? chip(pc + '%', pc === 100 ? 'ok' : pc >= 70 ? 'warn' : 'bad') : '—'}</td>
@@ -6072,6 +6080,32 @@ function vDocMFicha(){
   }
   obsHtml += '</div>';
 
+  // efetivo vinculado
+  const tercsEmp = (DB.Terceiros||[]).filter(x => x.empresaId === eid);
+  const efAtiv = tercsEmp.filter(x => x.situacaoObra !== 'Desmobilizado');
+  const efInat = tercsEmp.filter(x => x.situacaoObra === 'Desmobilizado');
+  let efetivoHtml = `<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 8px">👷 Efetivo (${tercsEmp.length})</h3>`;
+  efetivoHtml += `<div class="grid" style="margin-bottom:10px">
+    ${kpi('Ativos', efAtiv.length, '', efAtiv.length ? 'ok' : '')}
+    ${kpi('Desmobilizados', efInat.length, '', efInat.length ? '' : 'ok')}
+    ${kpi('Total', tercsEmp.length, '', 'info')}
+  </div>`;
+  if(tercsEmp.length){
+    efetivoHtml += `<details><summary style="cursor:pointer;font-size:.85rem;color:var(--info);margin-bottom:6px">Ver lista de trabalhadores</summary>`;
+    efetivoHtml += `<table class="crud" style="font-size:.82rem"><thead><tr><th>Nome</th><th>Função</th><th>Situação</th></tr></thead><tbody>`;
+    tercsEmp.sort((a,b) => {
+      if((a.situacaoObra==='Desmobilizado') !== (b.situacaoObra==='Desmobilizado')) return a.situacaoObra==='Desmobilizado' ? 1 : -1;
+      return (a.nome||'').localeCompare(b.nome||'');
+    }).forEach(t => {
+      const sit = t.situacaoObra || 'Ativo';
+      efetivoHtml += `<tr${sit==='Desmobilizado' ? ' style="opacity:.5"' : ''}><td>${esc(t.nome||'—')}</td><td>${esc(t.funcao||t.cargo||'—')}</td><td>${chip(sit, sit==='Desmobilizado'?'':'ok')}</td></tr>`;
+    });
+    efetivoHtml += '</tbody></table></details>';
+  } else {
+    efetivoHtml += '<p class="cont" style="margin:0;font-size:.82rem">Nenhum trabalhador vinculado a esta empresa.</p>';
+  }
+  efetivoHtml += '</div>';
+
   return `<a class="back" data-act="docm-voltar" style="cursor:pointer">← Voltar para lista</a>
   <h2 style="margin-top:4px;font-size:1.3rem">${esc(e.nome)}</h2>
   <p class="cont" style="margin:0 0 12px">${esc(e.obra)} · ${chip(e.status, e.status==='Ativa'?'ok':'')}${e.cnpj ? ' · CNPJ ' + esc(e.cnpj) : ''}${e.email ? ' · ' + esc(e.email) : ''}</p>
@@ -6082,6 +6116,7 @@ function vDocMFicha(){
     ${kpi('Pendentes', peRef, 'aguardando envio', peRef ? 'bad' : 'ok')}
     ${kpi('Total meses', meses.length, docs.length + ' documento(s) total', 'info')}
   </div>
+  ${efetivoHtml}
   ${cobrarHtml}
   ${filtro}
   <div class="card">${tabela}</div>
