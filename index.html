@@ -1209,7 +1209,7 @@ const CERTS = {
   nr06:{tipo:'NR-06 (EPI)', rot:'NR-06 — EPI', img:'nr06', horas:'02 (duas) horas', h:'2',
     abre:(N, C, D, E) => `Certificamos que o(a) trabalhador(a) ${N}, CPF n° ${C}, participou e concluiu com aproveitamento o treinamento de <b>Equipamentos de Proteção Individual (EPI)</b>, realizado em ${D}, na sede da empresa ${E}, conforme exigência da <b>Norma regulamentadora n° 06 da Portaria n° 3.214/78 do Ministério do Trabalho e Emprego</b>.`,
     intro:'O treinamento teve como objetivo orientar o trabalhador sobre:',
-    top:['A obrigatoriedade do uso de EPI’s;','Responsabilidades do empregador e do empregado;','Tipos de EPI’s fornecidos pela empresa;','Finalidade e uso correto de cada EPI;','Higienização, conservação e guarda dos EPI’s;','Identificação do Certificado de Aprovação (CA);','Substituição e descarte de EPI’s danificados.']},
+    top:['A obrigatoriedade do uso de EPI's;','Responsabilidades do empregador e do empregado;','Tipos de EPI's fornecidos pela empresa;','Finalidade e uso correto de cada EPI;','Higienização, conservação e guarda dos EPI's;','Identificação do Certificado de Aprovação (CA);','Substituição e descarte de EPI's danificados.']},
   nr12:{tipo:'NR-12', rot:'NR-12 — Máquinas e equipamentos', img:'nr12', horas:'04 (quatro) horas', h:'4',
     abre:(N, C, D, E) => `Certificamos que o(a) trabalhador(a) ${N}, CPF n° ${C}, participou do Treinamento de Segurança na <b>NR 12</b>, realizado em ${D}, na sede da empresa ${E}, conforme exigência da <b>Norma regulamentadora n° 12 da Portaria n° 3.214/78 do Ministério do Trabalho e Emprego</b>.`,
     intro:'Durante o treinamento, foram abordados os seguintes conteúdos:',
@@ -1217,7 +1217,7 @@ const CERTS = {
   nr18:{tipo:'NR-18', rot:'NR-18 — Construção civil', img:'nr18', horas:'04 (quatro) horas', h:'4',
     abre:(N, C, D, E) => `Certificamos que o(a) trabalhador(a) ${N}, CPF n° ${C}, participou do Treinamento de <b>NR 18 – Condições e Meio Ambiente de Trabalho na Indústria da Construção</b>, realizado em ${D}, na sede da empresa ${E}, conforme exigência da <b>Norma regulamentadora n° 18 da Portaria n° 3.214/78 do Ministério do Trabalho e Emprego</b>, com foco na prevenção de acidentes e doenças.`,
     intro:'O treinamento teve como objetivo orientar o trabalhador sobre:',
-    top:['Organização do canteiro de obras;','Equipamentos de proteção coletiva e individual;','Instalações elétricas provisórias;','Movimentação e transporte de materiais e pessoas;','Escavações, fundações e desmonte de rochas;','Trabalho em altura;','Máquinas, equipamentos e ferramentas diversas;','Sinalização de segurança;','Primeiros socorros;','Responsabilidades legais (CLT, NR’s e Penal).']},
+    top:['Organização do canteiro de obras;','Equipamentos de proteção coletiva e individual;','Instalações elétricas provisórias;','Movimentação e transporte de materiais e pessoas;','Escavações, fundações e desmonte de rochas;','Trabalho em altura;','Máquinas, equipamentos e ferramentas diversas;','Sinalização de segurança;','Primeiros socorros;','Responsabilidades legais (CLT, NR's e Penal).']},
   nr35:{tipo:'NR-35', rot:'NR-35 — Trabalho em altura', img:'nr35', horas:'08 (oito) horas', h:'8', n35:1,
     abre:(N, C, D, E) => `Certificamos que o(a) trabalhador(a) ${N}, CPF n° ${C}, participou com aproveitamento do <b>Treinamento de Segurança para Trabalho em Altura - NR 35</b>, realizado em ${D}, na sede da empresa ${E}, conforme Portaria MTE n° 3.214/78 – NR 35 (carga horária mínima de 8 horas, com avaliação teórica e prática).`,
     intro:'Conteúdo programático ministrado:',
@@ -1243,9 +1243,9 @@ const OS_TXT = {
   aci:'Queda de mesmo nível, impacto contra materiais da obra, arranjo físico inadequado, exposição a materiais perfurocortantes, trabalho em altura e queda de materiais.',
   erg:'Postura inadequada, esforço físico, movimentos repetitivos, levantamento e transporte de materiais.',
   epi:'Calçado de Segurança / Óculos de Segurança / Luva Pigmentada / Protetor Auricular / Capacete / Máscara PFF2',
-  rec:'Utilizar os EPI’s obrigatórios para a atividade; Somente executar atividades a qual esteja devidamente habilitado e autorizado; Relate qualquer situação de risco ao seu superior imediato; Realizar os exames médicos obrigatórios.',
+  rec:'Utilizar os EPI's obrigatórios para a atividade; Somente executar atividades a qual esteja devidamente habilitado e autorizado; Relate qualquer situação de risco ao seu superior imediato; Realizar os exames médicos obrigatórios.',
   proc:['<b>Empregado</b> deve comunicar imediatamente ao Líder Imediato, fornecendo detalhes da ocorrência;','<b>Empregado</b> deve fornecer, imediatamente após o atendimento médico, a cópia do atestado médico ao Líder Imediato;','<b>Empregado</b> deve providenciar B.O (Boletim de Ocorrência) nos casos de acidente de trajeto e fornecer cópias ao Líder Imediato;','<b>Líder Imediato</b> deve solicitar cópias do atestado médico e, ou boletim de ocorrência em caso de acidentes de trajeto, anexar junto ao formulário de comunicação de acidentes/incidentes e encaminhar para segurança do trabalho;','<b>Segurança do Trabalho</b> deve preencher formulário de análise e investigação de acidentes, após avaliação do caso e realizar a comunicação de acidente de trabalho dentro do prazo de 24hs úteis.'],
-  leg1:'De acordo com a Portaria 3.214 do TEM, NR1 – “Cabe ao Trabalhador: Cumprir as disposições legais e regulamentares sobre a Segurança e Medicina do Trabalho, inclusive OSS expedidas pelo empregador; submeter-se aos exames médicos previstos nas NR; colaborar com a empresa na aplicação das normas, usar o equipamento de proteção individual fornecido pelo empregador, e ainda, constitui ato faltoso a recusa injustificada ao cumprimento do disposto no item anterior.',
+  leg1:'De acordo com a Portaria 3.214 do TEM, NR1 – "Cabe ao Trabalhador: Cumprir as disposições legais e regulamentares sobre a Segurança e Medicina do Trabalho, inclusive OSS expedidas pelo empregador; submeter-se aos exames médicos previstos nas NR; colaborar com a empresa na aplicação das normas, usar o equipamento de proteção individual fornecido pelo empregador, e ainda, constitui ato faltoso a recusa injustificada ao cumprimento do disposto no item anterior.',
   leg2:'De acordo com o Artigo 158, Parágrafo Único, da lei 6.514/77 e da Norma Regulamentadora NR 1, a recusa ao fiel cumprimento desta ORDEM DE SERVIÇO, no todo ou em parte, constituirá ATO FALTOSO sujeitando o funcionário às penalidades previstas na lei.',
   termo:'Declaro que fui plenamente orientado quanto aos procedimentos de segurança do trabalho, estando ciente dos riscos decorrentes da atividade e das sanções disciplinares a que estou sujeito quanto ao seu descumprimento.'
 };
@@ -1396,13 +1396,13 @@ function vFicha(){
   </div>
   <h2>ASO e treinamentos aplicados</h2>
   <div class="card"><p class="cont" style="margin:0 0 8px"><b>ASO:</b> ${f.asoData ? 'realizado em ' + esc(brData(f.asoData)) + ', ' : ''}${f.asoVenc ? 'vence em ' + esc(brData(f.asoVenc)) : 'sem data de vencimento (informe em Editar cadastro)'} ${chip(aso, corAso(aso))}</p>
-    ${tr.length ? `<table class="crud"><thead><tr><th>Treinamento</th><th>Realizado em</th><th>Vencimento</th><th>Carga horária</th><th>Situação</th><th></th></tr></thead><tbody>${trLin}</tbody></table>` : '<p class="vazio">Nenhum treinamento lançado. Use “Aplicar treinamentos e gerar certificados”.</p>'}</div>
+    ${tr.length ? `<table class="crud"><thead><tr><th>Treinamento</th><th>Realizado em</th><th>Vencimento</th><th>Carga horária</th><th>Situação</th><th></th></tr></thead><tbody>${trLin}</tbody></table>` : '<p class="vazio">Nenhum treinamento lançado. Use "Aplicar treinamentos e gerar certificados".</p>'}</div>
   <h2>Documentos do funcionário</h2>
   <div class="toolbar">${pode ? `<button class="btn" data-act="conf-abrir" data-t="func" data-id="${esc(f.id)}">Conferir documentos</button><button class="btn ghost" data-act="func-aprovar" data-id="${esc(f.id)}">Aprovar toda a documentação (rápido)</button>` : ''}</div>
   <div class="card">${docTabHead}${docLinhas('FuncDocs', lista, m, f.id, 'funcId', pode, false)}</tbody></table></div>
   <h2>Ficha de EPI (NR-06)</h2>
   <div class="toolbar">${pode ? `<button class="btn" data-act="epi-lote" data-id="${esc(f.id)}">+ Lançar entrega de EPIs (vários itens)</button>` : ''}<button class="btn ghost" data-act="ficha-epi" data-id="${esc(f.id)}">Imprimir ficha de EPI</button></div>
-  <div class=”card”>${epis.length ? `<table class=”crud”><thead><tr><th>Entrega</th><th>EPI</th><th>CA</th><th>Qtd</th><th>Validade</th><th>Motivo</th><th></th></tr></thead><tbody>${epLin}</tbody></table>` : '<p class=”vazio”>Nenhum EPI lançado. Use “Lançar entrega de EPIs” para escrever item por item, com o CA.</p>'}</div>
+  <div class="card">${epis.length ? `<table class="crud"><thead><tr><th>Entrega</th><th>EPI</th><th>CA</th><th>Qtd</th><th>Validade</th><th>Motivo</th><th></th></tr></thead><tbody>${epLin}</tbody></table>` : '<p class="vazio">Nenhum EPI lançado. Use "Lançar entrega de EPIs" para escrever item por item, com o CA.</p>'}</div>
   <h2>Registros de segurança</h2>${vCrud('RegistrosSeg')}
   ${oc.length ? `<h2>Ocorrências em que aparece</h2><div class="card"><table class="crud"><thead><tr><th>Data</th><th>Obra</th><th>Tipo</th><th>Descrição</th></tr></thead><tbody>${oc.map(o => `<tr><td>${esc(brData(o.data))}</td><td>${esc(o.obra)}</td><td>${chip(o.tipo, corOcor(o.tipo))}</td><td class="txt">${esc(o.descricao)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }
@@ -1508,7 +1508,7 @@ async function epiLink(funcId){
     await fluxo();
     const r = await api('assCriar', {funcId}), url = urlAssinar(r.token);
     const msg = 'Olá, ' + f.nome.split(' ')[0] + '. Segue o link para você conferir e assinar a sua ficha de entrega de EPI (' + r.itens + ' item(ns)): ' + url + ' (válido até ' + brData(r.expira) + ').';
-    $('#modal').innerHTML = `<div class="box wide-box"><h3>Assinatura digital da ficha de EPI</h3><p class="cont">${esc(f.nome)} • ${r.itens} item(ns) aguardando assinatura • link válido até ${esc(brData(r.expira))}. Ele abre no celular, mostra os itens com o CA, e o funcionário assina com o dedo. Depois de assinado, a ficha passa a mostrar “Assinado digitalmente”.</p>
+    $('#modal').innerHTML = `<div class="box wide-box"><h3>Assinatura digital da ficha de EPI</h3><p class="cont">${esc(f.nome)} • ${r.itens} item(ns) aguardando assinatura • link válido até ${esc(brData(r.expira))}. Ele abre no celular, mostra os itens com o CA, e o funcionário assina com o dedo. Depois de assinado, a ficha passa a mostrar "Assinado digitalmente".</p>
       <label class="wide"><span>Mensagem (pode editar)</span><textarea id="al-msg" rows="5">${esc(msg)}</textarea></label>
       <div class="acts"><button class="btn ghost" data-act="fechar">Fechar</button><button class="btn ghost" data-act="al-copiar">Copiar mensagem</button><button class="btn" data-act="al-zap">Enviar pelo WhatsApp</button></div></div>`;
     $('#modal').classList.remove('hidden');
@@ -1516,7 +1516,7 @@ async function epiLink(funcId){
 }
 async function funcAprovar(funcId){
   const f = funcDe(funcId); if(!f) return;
-  if(!confirm('Marcar TODA a documentação de ' + f.nome + ' como Aprovada com a data de hoje? Documentos “Não se aplica” ficam como estão. Use quando você já conferiu tudo por fora.')) return;
+  if(!confirm('Marcar TODA a documentação de ' + f.nome + ' como Aprovada com a data de hoje? Documentos "Não se aplica" ficam como estão. Use quando você já conferiu tudo por fora.')) return;
   const m = docMap('FuncDocs', 'funcId', funcId), linhas = [];
   listaDocsFunc(f).forEach(k => { const d = m[k]; if(d && (d.status === 'Aprovado' || d.status === 'Não se aplica')) return; const l = {doc:k, funcId, status:'Aprovado', dataAvaliacao:(d && d.dataAvaliacao) || hojeISO(), validade:(d && d.validade) || '', justificativa:(d && d.justificativa) || '', dataRealizacao:(d && d.dataRealizacao) || ''}; if(d) l.id = d.id; linhas.push(l); });
   if(!linhas.length){ toast('Tudo já está aprovado.'); return; }
@@ -3108,7 +3108,7 @@ function vEmpFicha(){
       </div>
     </details>`;
   })() : ''}
-  <h2>Documentos da empresa</h2><div class="card">${lista.length ? docTabHead + docLinhas('DocsEmpresa', lista, m, e.id, 'empresaId', pode, true) + '</tbody></table>' : '<p class="vazio">Nenhum documento lançado. Use “Conferir documentos da empresa”.</p>'}</div>
+  <h2>Documentos da empresa</h2><div class="card">${lista.length ? docTabHead + docLinhas('DocsEmpresa', lista, m, e.id, 'empresaId', pode, true) + '</tbody></table>' : '<p class="vazio">Nenhum documento lançado. Use "Conferir documentos da empresa".</p>'}</div>
   ${portalCard(e)}
   ${maqSecao(e, podeMod('Maquinas'))}
   ${ocorEmpSecao(e)}
@@ -3146,7 +3146,7 @@ function confAbrir(tipo, id){
     <label><span>Avaliador</span><input type="text" id="cd-aval" value="${esc(reg.avaliador || EU.nome)}"></label>
     <label class="wide"><span>Justificativa / motivo (obrigatória se reprovado)</span><textarea id="cd-mot" rows="2">${esc(reg.motivo)}</textarea></label></div>` : '';
   $('#modal').innerHTML = `<div class="box wide-box"><h3>Conferir documentos — ${esc(isT ? reg.nome : reg.nome)}</h3>
-    <form id="cd-f" data-tipo="${tipo}" data-id="${esc(id)}"><p class="cont" style="margin:0 0 8px">Escolha a situação de cada documento, a data da avaliação e a validade (quando houver). Ao marcar Aprovado ou Reprovado, a data de hoje é preenchida sozinha.${isT ? '' : ' “Não exigido” remove o documento da lista de obrigatórios.'}</p>
+    <form id="cd-f" data-tipo="${tipo}" data-id="${esc(id)}"><p class="cont" style="margin:0 0 8px">Escolha a situação de cada documento, a data da avaliação e a validade (quando houver). Ao marcar Aprovado ou Reprovado, a data de hoje é preenchida sozinha.${isT ? '' : ' "Não exigido" remove o documento da lista de obrigatórios.'}</p>
     <div style="overflow:auto"><table class="crud"><thead><tr><th>Documento</th><th>Situação</th><th>Avaliação</th>${isT ? '<th>Realização (ASO/trein.)</th>' : ''}<th>Validade</th><th>Justificativa</th></tr></thead><tbody>${linhas}</tbody></table></div>
     <div class="toolbar" style="margin-top:8px"><button type="button" class="btn ghost sm" data-act="conf-todos">Marcar pendentes como Aprovado</button></div>
     ${lib}
@@ -3397,7 +3397,7 @@ function vRotina(){
   const adm = EU.perfil === 'admin', mes = F.mes || mesISO();
   const eu = {email:EU.email, cargo:EU.cargo, obras:EU.obras};
   const meu = EU.cargo ? rotinaMes(eu, mes) : null;
-  let h = `<div class="nota">A <b>rotina diária</b> é o que cada cargo precisa fazer todo dia, toda semana ou a cada 15 dias (quinzena: dias 1 a 15 e 16 ao fim do mês) (APR, PT, Pit Stop por obra, DSS semanal…). O resumo do dia fica no topo de todas as telas; aqui ficam o histórico e o cumprimento do mês. APR, PT, Pit Stop, DSS, visitas e inspeções são cumpridos pelo botão <b>Lançar o dia</b>; as demais tarefas você marca com “Registrar”.</div>
+  let h = `<div class="nota">A <b>rotina diária</b> é o que cada cargo precisa fazer todo dia, toda semana ou a cada 15 dias (quinzena: dias 1 a 15 e 16 ao fim do mês) (APR, PT, Pit Stop por obra, DSS semanal…). O resumo do dia fica no topo de todas as telas; aqui ficam o histórico e o cumprimento do mês. APR, PT, Pit Stop, DSS, visitas e inspeções são cumpridos pelo botão <b>Lançar o dia</b>; as demais tarefas você marca com "Registrar".</div>
   <div class="grid" style="margin-bottom:16px">${kpi('Meu cargo', esc(EU.cargo || '—'), EU.cargo ? 'Obras: ' + esc(obrasUsuario(eu).join(', ') || '—') : 'Peça ao administrador para definir', EU.cargo ? '' : 'warn')}
     ${kpi('Meu cumprimento no mês', fmtP(meu), nomeMes(mes), meu === null ? '' : clsP(meu))}</div>`;
   if(adm){
@@ -3624,7 +3624,7 @@ function lancRows(){
   if(!obra || !data){ box.innerHTML = '<p class="vazio">Escolha a obra e a data para lançar as atividades.</p>'; return; }
   const ex = lancExist(obra, data, LANC_VIEW_EMAIL || undefined);
   box.innerHTML = (Object.keys(ex).length ? '<div class="nota">Você já lançou este dia nesta obra. Ao salvar, os valores são atualizados.</div>' : '')
-    + '<p class="cont" style="margin:6px 0 10px">Preencha só o que aconteceu no dia. <b>Quantidade 0 ou em branco não exige nada.</b> De 1 em diante, é preciso comprovar com um anexo ou com um registro verbal descrito. A inspeção de campo tem tela própria (botão “+ Inspeção”).</p>'
+    + '<p class="cont" style="margin:6px 0 10px">Preencha só o que aconteceu no dia. <b>Quantidade 0 ou em branco não exige nada.</b> De 1 em diante, é preciso comprovar com um anexo ou com um registro verbal descrito. A inspeção de campo tem tela própria (botão "+ Inspeção").</p>'
     + `<div class="lrow ${ex['Relato do dia'] ? 'feito' : ''}"><div class="lt"><b>Relato do dia</b><span class="ev">descreva o que você fez</span></div>
         <label style="grid-column:1/-1"><span>O que foi feito hoje (atividades, locais, conversas, pendências)</span><textarea name="relato" id="relato-ta" rows="4" maxlength="1800" placeholder="Ex.: Inspeção nas frentes de alvenaria, orientei a equipe da empresa X sobre uso de cinto, acompanhei a liberação da PT de soldagem…">${ex['Relato do dia'] ? esc(ex['Relato do dia'].obs) : ''}</textarea></label>
         <div style="grid-column:1/-1"><button type="button" class="btn ghost sm" data-act="ditar" data-alvo="relato-ta">🎤 Ditar</button></div></div>`
@@ -3698,11 +3698,11 @@ async function salvarLanc(f){
     const rel = String(fd.get('relato') || '').trim(), er = ex['Relato do dia'];
     if(rel){ if(rel.length < 5) throw new Error('Escreva um relato um pouco mais completo.'); ops.push({linha:{id:er && er.id, data, obra, tipo:'Relato do dia', obs:rel}}); }
     else if(er) ops.push({del:er});
-    ATIVS.filter(a => !a.auto).forEach(a => {
+    ATIVS.filter(a => !a.auto && !a.empq).forEach(a => {
       const q = Number(fd.get('q_' + a.k) || 0), e = ex[a.t];
       if(q > 0){
         const modo = a.ev ? (fd.get('c_' + a.k) === 'Verbal' ? 'Verbal' : 'Anexo') : '', obsx = (fd.get('o_' + a.k) || '').trim();
-        if(modo === 'Anexo' && (!LP[a.t] || !LP[a.t].length) && !(e && e.arquivoId)) throw new Error('Anexe a comprovação de ' + a.t + ' ou escolha “Verbal” e descreva.');
+        if(modo === 'Anexo' && (!LP[a.t] || !LP[a.t].length) && !(e && e.arquivoId)) throw new Error('Anexe a comprovação de ' + a.t + ' ou escolha "Verbal" e descreva.');
         if(modo === 'Verbal' && obsx.length < 8) throw new Error('Descreva o registro verbal de ' + a.t + ' (tema e participantes) no campo de observação.');
         const temNovo = modo === 'Anexo' && LP[a.t] && LP[a.t].length;
         const manter = (modo === 'Anexo' && e && !temNovo) ? {arquivoId:e.arquivoId || '', arquivoNome:e.arquivoNome || '', arquivoId2:e.arquivoId2 || '', arquivoNome2:e.arquivoNome2 || '', arquivoId3:e.arquivoId3 || '', arquivoNome3:e.arquivoNome3 || ''} : {arquivoId:'', arquivoNome:'', arquivoId2:'', arquivoNome2:'', arquivoId3:'', arquivoNome3:''};
@@ -4049,7 +4049,7 @@ function inspAbaInd(){
   const nBP = todos.filter(x => tipoDe(x) === 'Boa prática' && String(x.data).slice(0, 7) === mI).length;
   return `<div class="toolbar"><label>Mês dos indicadores<select data-g="mes">${mesesDados().reverse().map(m => `<option value="${m}" ${m === mI ? 'selected' : ''}>${nomeMes(m)}</option>`).join('')}</select></label>
       <label>Obra<select data-ig="obra"><option value="">Todas</option>${obrasNomes().map(o => `<option ${IF.obra === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label></div>
-    <div class=”nota”>Números de <b>${esc(nomeMes(mI))}</b>${IF.obra ? ' — obra ' + esc(IF.obra) : ' — todas as obras'}, contados pela <b>data do lançamento</b>. Mude o mês acima para ver outro período. Boa prática e lançamento livre sem ação não entram nos indicadores de prazo. A nota 5S vem da avaliação mensal (aba Auditorias 5S).</div>
+    <div class="nota">Números de <b>${esc(nomeMes(mI))}</b>${IF.obra ? ' — obra ' + esc(IF.obra) : ' — todas as obras'}, contados pela <b>data do lançamento</b>. Mude o mês acima para ver outro período. Boa prática e lançamento livre sem ação não entram nos indicadores de prazo. A nota 5S vem da avaliação mensal (aba Auditorias 5S).</div>
     <h2>Indicadores de ${esc(nomeMes(mI))}</h2><div class="grid" style="margin-bottom:14px">${kpi('Achados lançados', R.tot, 'desvios, condições, quase-acidentes…')}${kpi('Resolvidos no prazo', R.noPrazo, R.pct === null ? '' : fmtP(R.pct) + ' dos resolvidos', R.noPrazo ? 'ok' : '')}${kpi('Resolvidos fora do prazo', R.fora, '', R.fora ? 'warn' : '')}${kpi('Abertos no prazo', R.aberto)}${kpi('Vencidos sem solução', R.vencido, '', R.vencido ? 'bad' : 'ok')}${kpi('Nota média 5S', s5m.n ? fmtP(s5m.media) : '—', s5m.n + ' avaliação(ões)', s5m.n ? clsP(s5m.media) : '')}${kpi('Boas práticas', nBP)}</div>
     ${porTipo.length ? `<div class="card"><table class="crud"><thead><tr><th>Tipo</th><th>Lançados</th><th>No prazo</th><th>Fora do prazo</th><th>Abertos</th><th>Vencidos</th><th>% no prazo</th></tr></thead><tbody>${porTipo.map(([t, r]) => `<tr><td>${esc(t)}</td><td>${r.tot}</td><td>${r.noPrazo}</td><td>${r.fora}</td><td>${r.aberto}</td><td>${r.vencido ? chip(r.vencido, 'bad') : 0}</td><td>${r.pct === null ? '—' : fmtP(r.pct)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum achado lançado neste mês/obra.</p>'}`;
 }
@@ -4302,7 +4302,7 @@ function inspResolver(id){
     <form id="inspr" data-id="${esc(id)}"><div class="fgrid">
       <label><span>Situação</span><select name="status">${INSP_ST.map(s => `<option ${s === (x.status === 'Aberta' || x.status === 'Em andamento' ? 'Concluída' : x.status) ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
       <label><span>Data da solução</span><input type="date" name="dataSolucao" max="${hojeISO()}" value="${esc(x.dataSolucao || hojeISO())}"></label>
-      <label class="wide"><span>O que foi feito para resolver (se escolher “Não se aplica”, explique o motivo: a pendência é concluída)</span><textarea name="solucao" rows="3">${esc(x.solucao)}</textarea></label>
+      <label class="wide"><span>O que foi feito para resolver (se escolher "Não se aplica", explique o motivo: a pendência é concluída)</span><textarea name="solucao" rows="3">${esc(x.solucao)}</textarea></label>
       <div class="wide foto"><span class="flab">Foto depois da solução (câmera do celular)</span><div class="fprev" id="ipf-dep">${x.fotoDepois ? 'Foto atual anexada. Envie outra para substituir.' : 'Sem foto'}</div><input type="file" accept="image/*" capture="environment" data-ip="dep"></div></div>
     <div class="acts"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button class="btn" type="submit">Salvar</button></div></form></div>`;
   $('#modal').classList.remove('hidden'); IP = {}; IPL.dep = [];
@@ -4314,7 +4314,7 @@ async function salvarResolucao(f){
   try{
     const linha = Object.assign({}, x, {status:fd.get('status'), solucao:fd.get('solucao') || '', dataSolucao:fd.get('dataSolucao') || ''});
     if(linha.status === 'Não se aplica'){
-      if(String(linha.solucao).trim().length < 3) throw new Error('Explique por que não se aplica (campo “O que foi feito”).');
+      if(String(linha.solucao).trim().length < 3) throw new Error('Explique por que não se aplica (campo "O que foi feito").');
       linha.status = 'Concluída'; linha.solucao = 'Não se aplica: ' + String(linha.solucao).replace(/^Não se aplica:\s*/i, ''); if(!linha.dataSolucao) linha.dataSolucao = hojeISO();
     }
     if(linha.status === 'Concluída' && String(linha.solucao).trim().length < 3) throw new Error('Descreva o que foi feito para concluir.');
@@ -4532,7 +4532,7 @@ const SUG_TREIN = [
     obj:'Ajustar cadeira, mesa, monitor e teclado; fazer pausas e alongamentos para evitar dores e lesões por esforço repetitivo.',
     como:['Fazer a avaliação postural no posto de cada pessoa (checklist de 10 itens).','Demonstrar alongamentos de 5 minutos para fazer durante o expediente.','Registrar os ajustes e acompanhar queixas de dor.']},
   {g:'Escritório (prédio comercial)', t:'Eletricidade no escritório: tomadas, extensões e sobrecarga', nr:'NR-10 (conscientização)', pub:'Todos do escritório', dur:'30 min', freq:'1 vez por ano',
-    obj:'Evitar sobrecarga de tomadas, uso de “benjamins”, cabos danificados e aparelhos ligados sem necessidade.',
+    obj:'Evitar sobrecarga de tomadas, uso de "benjamins", cabos danificados e aparelhos ligados sem necessidade.',
     como:['Inspecionar o andar com a equipe e mostrar exemplos reais.','Orientar a comunicar tomadas aquecidas, cheiro de queimado ou choques.']},
   {g:'Escritório (prédio comercial)', t:'Quedas, escadas, pisos molhados e acidente de trajeto', nr:'NR-1 • CLT art. 19 (acidente de trajeto)', pub:'Todos do escritório', dur:'30 min', freq:'Semestral',
     obj:'Reduzir quedas no prédio e orientar o deslocamento seguro de casa ao trabalho e às obras.',
@@ -4543,9 +4543,9 @@ const SUG_TREIN = [
   // ---- Obras: gestores
   {g:'Obras: cultura de segurança (gestores)', t:'Liderança em segurança: o gestor dá o exemplo', nr:'NR-1 (responsabilidades) • Cultura de segurança', pub:'Engenheiros, coordenadores, encarregados e mestres', dur:'2 h', freq:'Semestral',
     obj:'O líder entender que a segurança é parte da produção, liderar pelo exemplo e dar retorno (elogio e correção) na frente de serviço.',
-    como:['Dinâmica: “o que eu faço quando vejo um desvio?” com casos reais da obra.','Praticar a conversa de segurança de 2 minutos (ver, perguntar, combinar).','Definir o compromisso de cada gestor: 1 ronda de segurança por semana, registrada na Vistoria de campo.']},
+    como:['Dinâmica: "o que eu faço quando vejo um desvio?" com casos reais da obra.','Praticar a conversa de segurança de 2 minutos (ver, perguntar, combinar).','Definir o compromisso de cada gestor: 1 ronda de segurança por semana, registrada na Vistoria de campo.']},
   {g:'Obras: cultura de segurança (gestores)', t:'Zero acidente: visão, pirâmide de Bird e quase-acidente', nr:'Conceito • Pirâmide de Bird', pub:'Gestores e lideranças', dur:'1 h 30', freq:'Semestral',
-    obj:'Entender por que quase-acidentes e desvios são o “alarme” que evita acidentes graves, e como ler os indicadores do sistema.',
+    obj:'Entender por que quase-acidentes e desvios são o "alarme" que evita acidentes graves, e como ler os indicadores do sistema.',
     como:['Mostrar a pirâmide do sistema e discutir o que ela diz da obra.','Explicar taxa de frequência e de gravidade, e as metas da Machine.','Combinar como os gestores estimulam o relato sem punir quem relata.']},
   {g:'Obras: cultura de segurança (gestores)', t:'Direito de recusa e parada de serviço', nr:'NR-1 (direito de recusa) • NR-18', pub:'Gestores e encarregados', dur:'1 h', freq:'Anual e na integração de novos líderes',
     obj:'Todos saberem que qualquer pessoa pode e deve parar uma atividade com risco grave e iminente, e que o gestor apoia.',
@@ -4565,10 +4565,10 @@ const SUG_TREIN = [
     como:['Mostrar fotos de antes e depois da própria obra (Vistoria de campo, tipo 5S).','Mutirão de 5S de 30 minutos e nota registrada de 0 a 5.']},
   {g:'Obras: cultura de segurança (colaboradores Machine)', t:'Zero acidente: comportamento seguro e olhar um pelo outro', nr:'Cultura de segurança', pub:'Todas as equipes', dur:'45 min', freq:'Trimestral (em DDS ampliado)',
     obj:'Estimular a percepção de risco, a observação entre colegas e o relato de quase-acidentes e desvios sem medo.',
-    como:['Mostrar um quase-acidente real e perguntar: o que poderia ter acontecido?','Combinar um gesto simples de “parar e avisar” e reconhecer quem relatou.']},
+    como:['Mostrar um quase-acidente real e perguntar: o que poderia ter acontecido?','Combinar um gesto simples de "parar e avisar" e reconhecer quem relatou.']},
   {g:'Obras: cultura de segurança (colaboradores Machine)', t:'EPI, CA, APR e PT: entender para usar', nr:'NR-6 • NR-1 • NR-18', pub:'Todas as equipes', dur:'1 h', freq:'Reforço semestral',
     obj:'Saber conferir o CA, guardar e conservar o EPI, e participar da APR e da PT entendendo o que assina.',
-    como:['Prática: conferir um CA e a validade do EPI.','Ler uma APR em voz alta e perguntar “qual é o controle de cada risco?”.']}
+    como:['Prática: conferir um CA e a validade do EPI.','Ler uma APR em voz alta e perguntar "qual é o controle de cada risco?".']}
 ];
 const CUR_SUG = ['esc-aband', 'esc-brig', 'esc-ps', 'esc-ergo', 'esc-elet', 'esc-quedas', 'esc-mental', 'ges-lider', 'ges-zero', 'ges-recusa', 'ges-inv', 'ges-terc', 'col-perigo', 'col-5s', 'col-zero', 'col-epi'];
 function vSugTrein(){
@@ -4689,7 +4689,7 @@ const FRASES = [
   'Liderança dá o exemplo: o que o líder aceita vira o padrão da equipe.',
   'Parar diante do risco grave não é fraqueza, é responsabilidade.',
   'Pequenas atitudes seguras, repetidas todo dia, constroem o zero acidente.',
-  'Improviso e “jeitinho” custam caro. Siga o procedimento.',
+  'Improviso e "jeitinho" custam caro. Siga o procedimento.',
   'Sua família é o melhor motivo para trabalhar seguro.',
   'Corrigir o desvio hoje é mais barato que lamentar amanhã.',
   'Segurança é tarefa de todos, não só do TST.',
@@ -4855,7 +4855,7 @@ function armazHTML(a){
   <div class="card"><div class="toolbar" style="margin:0 0 10px"><button class="btn" data-act="backup-agora">Fazer backup agora</button></div>
     <p class="cont" style="margin:0 0 8px"><b>Como funciona:</b> todos os dados ficam <b>na planilha Google da sua conta</b> (cada aba é uma tabela) e as fotos e arquivos ficam <b>no seu Google Drive</b>. O site no GitHub Pages guarda só o programa, nenhum dado. Todo dia às 2h o sistema copia a planilha para a pasta de backups. Para restaurar, abra a cópia desejada e use-a no lugar da planilha, ou copie as abas necessárias.</p>
     <ul class="vl2">${aut(a.automacoes.backup, 'Backup diário às 2h')}${aut(a.automacoes.normas, 'Verificação de normas às 6h')}${aut(a.automacoes.lembrete, 'Lembrete de rotina por e-mail às 7h (dias úteis)')}</ul>
-    <p class="cont">Fuso do projeto: <b>${esc(a.fuso)}</b>. Se não for America/Sao_Paulo, ajuste em Configurações do projeto no Apps Script, ou os horários e o “hoje” ficam deslocados.</p>
+    <p class="cont">Fuso do projeto: <b>${esc(a.fuso)}</b>. Se não for America/Sao_Paulo, ajuste em Configurações do projeto no Apps Script, ou os horários e o "hoje" ficam deslocados.</p>
     ${a.backups.lista.length ? `<table style="margin-top:8px"><thead><tr><th>Backup</th><th>Criado em</th></tr></thead><tbody>${a.backups.lista.map(b => `<tr><td>${lk(b.url, b.nome)}</td><td>${esc(b.quando)}</td></tr>`).join('')}</tbody></table>` : ''}
     <h3 style="margin:14px 0 6px;font-size:.95rem">Registros por tabela</h3>
     <div class="legend" style="flex-wrap:wrap">${reg.map(([k, v]) => `<span><b>${esc(k)}</b>: ${v}</span>`).join('')}</div></div>`;
@@ -5165,7 +5165,7 @@ function curHTML(D){
     return `<tr><td>${esc(brData(p.data))}</td><td><b>${esc(p.nome)}</b></td><td>${esc(p.cpfMask)}</td><td>${esc(p.titulo)}</td><td>${esc(p.acertos)}/${esc(p.total)} (${esc(p.nota)}%)</td><td>${p.aprovado === 'Sim' ? chip('Aprovado', 'ok') : chip('Reprovado', 'bad')}</td><td>${esc(p.tentativa)}ª</td>
       <td>${f ? chip('Func. ' + f.nome.split(' ')[0], 'ok') : t ? chip('Terceiro', 'info') : (p.aprovado === 'Sim' ? `<button class="btn ghost sm" data-act="prova-vinc" data-id="${esc(p.id)}">Vincular</button>` : '—')}</td>
       <td>${provaBotoes(p)}</td></tr>`; }).join('');
-  return `<h2>Treinamentos disponíveis</h2>${cards}<h2>Resultados das provas online</h2><div class="card">${pv.length ? `<table class="crud"><thead><tr><th>Data</th><th>Nome</th><th>CPF (parcial)</th><th>Treinamento</th><th>Nota</th><th>Resultado</th><th>Tentativa</th><th>Cadastro</th><th></th></tr></thead><tbody>${lin}</tbody></table>` : '<p class="vazio">Nenhuma prova realizada ainda. Gere um QR Code em “Prova online”.</p>'}</div>`;
+  return `<h2>Treinamentos disponíveis</h2>${cards}<h2>Resultados das provas online</h2><div class="card">${pv.length ? `<table class="crud"><thead><tr><th>Data</th><th>Nome</th><th>CPF (parcial)</th><th>Treinamento</th><th>Nota</th><th>Resultado</th><th>Tentativa</th><th>Cadastro</th><th></th></tr></thead><tbody>${lin}</tbody></table>` : '<p class="vazio">Nenhuma prova realizada ainda. Gere um QR Code em "Prova online".</p>'}</div>`;
 }
 /* ---- apresentação ---- */
 function curApresentar(id){
@@ -5307,7 +5307,7 @@ function vProg(){
   return `<div class="nota">O <b>PGR</b> e o <b>PCMSO</b> da Machine são a <b>base</b>. Cada obra tem um <b>anexo</b> com os GHEs, os riscos, os exames e o cronograma da equipe daquela obra. Aqui você controla a vigência de tudo e gera o anexo pronto da obra a partir da base.</div>
   <div class="toolbar">${pode ? '<button class="btn" data-act="novo" data-aba="Programas">+ Registrar programa</button>' : ''}<button class="btn" data-act="anexo-abrir">Gerar anexo de obra (PGR + PCMSO)</button>${pode && !base.length ? '<button class="btn ghost" data-act="prog-semear">Criar os documentos-base da Machine</button>' : ''}</div>
   <div class="grid" style="margin-bottom:14px">${kpi('Documentos-base', base.length, base.filter(p => progSt(p) === 'Vencido').length + ' vencido(s)', base.some(p => progSt(p) === 'Vencido') ? 'bad' : 'ok')}${kpi('Obras ativas', obras.length)}${kpi('Anexos pendentes', falt, 'PGR e PCMSO que faltam ou vencidos', falt ? 'warn' : 'ok')}</div>
-  <h2>Documentos-base</h2><div class="card">${base.length ? `<table class="crud"><thead><tr><th>Programa</th><th>Empresa</th><th>Versão</th><th>Emissão</th><th>Validade</th><th>Situação</th><th></th></tr></thead><tbody>${base.map(p => { const s = progSt(p); return `<tr><td><b>${esc(p.tipo)}</b></td><td>${esc(p.empresa)}</td><td>${esc(p.versao)}</td><td>${esc(brData(p.emissao))}</td><td>${esc(brData(p.validade)) || '—'}</td><td>${chip(s, corProg(s))}</td><td>${p.arquivoId && EU.perfil !== 'leitor' ? `<button class="btn ghost sm" data-act="baixar" data-id="${esc(p.arquivoId)}">Arquivo</button> ` : ''}${pode ? `<button class="btn ghost sm" data-act="editar" data-aba="Programas" data-id="${esc(p.id)}">Editar</button>` : ''}</td></tr>`; }).join('')}</tbody></table>` : '<p class="vazio">Nenhum documento-base registrado. Use “Criar os documentos-base da Machine”.</p>'}</div>
+  <h2>Documentos-base</h2><div class="card">${base.length ? `<table class="crud"><thead><tr><th>Programa</th><th>Empresa</th><th>Versão</th><th>Emissão</th><th>Validade</th><th>Situação</th><th></th></tr></thead><tbody>${base.map(p => { const s = progSt(p); return `<tr><td><b>${esc(p.tipo)}</b></td><td>${esc(p.empresa)}</td><td>${esc(p.versao)}</td><td>${esc(brData(p.emissao))}</td><td>${esc(brData(p.validade)) || '—'}</td><td>${chip(s, corProg(s))}</td><td>${p.arquivoId && EU.perfil !== 'leitor' ? `<button class="btn ghost sm" data-act="baixar" data-id="${esc(p.arquivoId)}">Arquivo</button> ` : ''}${pode ? `<button class="btn ghost sm" data-act="editar" data-aba="Programas" data-id="${esc(p.id)}">Editar</button>` : ''}</td></tr>`; }).join('')}</tbody></table>` : '<p class="vazio">Nenhum documento-base registrado. Use "Criar os documentos-base da Machine".</p>'}</div>
   <h2>Anexos por obra</h2><div class="card">${obras.length ? `<table class="crud"><thead><tr><th>Obra</th><th>PGR (anexo)</th><th>PCMSO (anexo)</th><th>LTCAT</th><th></th></tr></thead><tbody>${obras.map(o => `<tr><td><b>${esc(o)}</b></td><td>${celula(o, 'PGR')}</td><td>${celula(o, 'PCMSO')}</td><td>${celula(o, 'LTCAT')}</td><td>${pode ? `<button class="btn ghost sm" data-act="novo" data-aba="Programas" data-obra="${esc(o)}">+ Registrar</button> ` : ''}<button class="btn sm" data-act="anexo-abrir" data-obra="${esc(o)}">Gerar anexo</button></td></tr>`).join('')}</tbody></table>` : '<p class="vazio">Cadastre as obras em Administração.</p>'}</div>
   <h2>Todos os registros</h2>${vCrud('Programas')}`;
 }
@@ -5402,7 +5402,7 @@ async function advImprimir(id){
     + sec('1. Descrição da ocorrência', par(a.relato)) + sec('2. Não conformidade identificada', par('A ocorrência acima caracteriza descumprimento de: ' + (ncTxt || '—') + '.'))
     + sec('3. Orientação e determinação', par(a.orientacao)) + sec('4. Medidas em caso de reincidência', par(conseq)) + hh + fh
     + sec('5. Considerações finais', par('Reforçamos que o cumprimento das normas de segurança e dos procedimentos operacionais é indispensável para a continuidade das atividades e para a preservação da vida e da integridade física de todos.' + (a.testemunhas ? '\nTestemunhas: ' + a.testemunhas : '')))
-    + assin(['Responsável pela emissão: ' + (a.responsavel || '') + (a.cargoResp ? ' (' + a.cargoResp + ')' : ''), emp ? 'Ciente — empresa contratada: ' + (a.nome || '') : 'Ciente — ' + (a.nome || 'advertido'), 'Testemunha 1', 'Testemunha 2']) + '<p class="doc-p"><small>Em caso de recusa em assinar, registrar “recusou-se a assinar” e colher a assinatura de duas testemunhas.</small></p>'));
+    + assin(['Responsável pela emissão: ' + (a.responsavel || '') + (a.cargoResp ? ' (' + a.cargoResp + ')' : ''), emp ? 'Ciente — empresa contratada: ' + (a.nome || '') : 'Ciente — ' + (a.nome || 'advertido'), 'Testemunha 1', 'Testemunha 2']) + '<p class="doc-p"><small>Em caso de recusa em assinar, registrar "recusou-se a assinar" e colher a assinatura de duas testemunhas.</small></p>'));
 }
 
 /* =====================================================================
@@ -5470,7 +5470,7 @@ async function acao22(a, el){
       for(const id of ids){ const x = (DB.InspCampo || []).find(y => y.id === id); if(x && x.status !== 'Em andamento') await api('salvar', {aba:'InspCampo', linha:Object.assign({}, x, {status:'Em andamento'})}); }
       await recarregarLeve(); render(); toast(ids.length + ' pendência(s) marcada(s) como EM ANDAMENTO'); return true; }
     case 'rot-na': { const m = DB.RotinaModelos.find(x => x.id === d.m); if(!m) return true; const mot = prompt('Por que não se aplica? (ex.: sem frente de serviço, obra parada, feriado)'); if(mot === null) return true; if(mot.trim().length < 3){ toast('Informe o motivo.', true); return true; }
-      await api('salvar', {aba:'RotinaRegs', linha:{data:d.d || hojeISO(), obra:d.o || '', modeloId:m.id, tarefa:m.tarefa, qtd:'0', obs:'Não se aplica: ' + mot.trim()}}); await recarregarLeve(); render(); toast('Concluída como “não se aplica”'); return true; }
+      await api('salvar', {aba:'RotinaRegs', linha:{data:d.d || hojeISO(), obra:d.o || '', modeloId:m.id, tarefa:m.tarefa, qtd:'0', obs:'Não se aplica: ' + mot.trim()}}); await recarregarLeve(); render(); toast('Concluída como "não se aplica"'); return true; }
     case 'rot-marco': { if(EU.perfil !== 'admin') return true; if(!confirm('Definir o marco zero em HOJE?\n\nTodas as pendências de rotina anteriores a hoje somem da barra do topo (os registros não são apagados). De hoje em diante a lista conta limpa.')) return true;
       const r = (DB.Config || []).find(x => x.chave === 'marcoRotina'); await api('salvar', {aba:'Config', linha:{id:r ? r.id : '', chave:'marcoRotina', valor:hojeISO(), atualizadoEm:new Date().toISOString().slice(0,10)}}); await recarregarLeve(); render(); toast('Marco zero definido. Pendências antigas zeradas.'); return true; }
     case 'rot-marco-limpar': { if(EU.perfil !== 'admin') return true; const r = (DB.Config || []).find(x => x.chave === 'marcoRotina'); if(r){ await api('excluir', {aba:'Config', id:r.id}); await recarregarLeve(); render(); toast('Marco removido.'); } return true; }
@@ -5544,7 +5544,7 @@ function portalCard(e){
   const l = PLINKS[e.id], u = l ? urlPortal(l.token) : '', nf = portalFila().filter(x => x.e && x.e.id === e.id).length;
   return `<h2>Portal da empresa (envio de documentos pelo terceiro)</h2><div class="card">
     <p class="cont" style="margin-top:0">${e.portalOk === 'Sim' ? chip('OK final dado em ' + esc(String(e.portalOkEm).slice(0, 10).split('-').reverse().join('/')), 'ok') : chip('Sem OK final', 'warn')} ${nf ? chip(nf + ' documento(s) a conferir', 'info') : ''} ${l ? chip('Link ativo até ' + brData(l.expira), 'ok') : chip('Sem link ativo', '')}</p>
-    <div class="fgrid"><label class="wide"><span>E-mail da empresa (recebe o convite, as pendências e o “tudo ok”)</span><input id="pt-email" type="email" value="${esc(e.email || '')}" placeholder="contato@empresa.com.br"></label>
+    <div class="fgrid"><label class="wide"><span>E-mail da empresa (recebe o convite, as pendências e o "tudo ok")</span><input id="pt-email" type="email" value="${esc(e.email || '')}" placeholder="contato@empresa.com.br"></label>
     ${l ? `<label class="wide"><span>Link exclusivo desta empresa</span><input id="pt-url" readonly value="${esc(u)}"></label>` : ''}</div>
     <div class="toolbar" style="margin:10px 0 0"><button class="btn" data-act="portal-criar" data-id="${esc(e.id)}">${l ? 'Salvar e-mail e renovar o link' : 'Gerar link do portal'}</button>
       ${l ? `<button class="btn ghost" data-act="portal-copiar">Copiar link</button><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Machine — envio de documentos de ' + e.nome + '. Link exclusivo da empresa: ' + u)}">Enviar por WhatsApp</a>
@@ -5576,7 +5576,7 @@ async function acao23(a, el){
     case 'portal-criar': { await fluxo(); const em = ($('#pt-email') || {}).value || ''; const r = await api('portalCriar', {empresaId:d.id, email:em.trim()}); PLINKS = PLINKS || {}; PLINKS[d.id] = r; recarregarLeve(); render(); toast('Link do portal pronto (vale até ' + brData(r.expira) + ')'); return true; }
     case 'portal-copiar': { const u = $('#pt-url'); try{ await navigator.clipboard.writeText(u.value); toast('Link copiado'); }catch(e){ u.select(); toast('Selecione e copie o link.'); } return true; }
     case 'portal-revogar': { if(!confirm('Cancelar o link desta empresa? Ela não conseguirá mais enviar documentos até você gerar outro.')) return true; await api('portalRevogar', {empresaId:d.id}); PLINKS = null; render(); toast('Link cancelado'); return true; }
-    case 'portal-aviso': { const l = PLINKS && PLINKS[d.id]; if(!l){ toast('Gere o link do portal primeiro.', true); return true; } const e = empDe(d.id); if(!e.email){ toast('Informe o e-mail da empresa e clique em “Salvar e-mail e renovar o link”.', true); return true; }
+    case 'portal-aviso': { const l = PLINKS && PLINKS[d.id]; if(!l){ toast('Gere o link do portal primeiro.', true); return true; } const e = empDe(d.id); if(!e.email){ toast('Informe o e-mail da empresa e clique em "Salvar e-mail e renovar o link".', true); return true; }
       if(!confirm('Enviar e-mail para ' + e.email + '?')) return true; await api('portalAviso', {empresaId:d.id, tipo:d.t === 'convite' ? 'convite' : 'pend', url:urlPortal(l.token)}); toast('E-mail enviado para ' + e.email); return true; }
     case 'portal-final': { await fluxo(); if(!confirm('Dar o OK final? O sistema confere se não há pendências e avisa a empresa por e-mail que está tudo aprovado.')) return true; const r = await api('portalOkFinal', {empresaId:d.id}); const emp = empDe(d.id); if(emp){ emp.portalOk = 'Sim'; emp.portalOkEm = new Date().toISOString(); } recarregarLeve(); render(); toast(r.email ? 'OK final registrado e e-mail enviado' : 'OK final registrado (sem e-mail cadastrado: a empresa não foi avisada)'); return true; }
     case 'portal-ok': { await api('salvarLote', {aba:d.aba, linhas:[{id:d.id, status:'Aprovado', dataAvaliacao:hojeISO(), justificativa:'', conferido:'Sim'}]}); await recarregarLeve(); render(); toast('Documento aprovado'); return true; }
@@ -5632,7 +5632,7 @@ function pontoLinkModal(id, token){
   const x = (DB.InspCampo || []).find(y => y.id === id); if(!x) return; const u = urlPonto(token);
   $('#modal').innerHTML = `<div class="box"><h3>Link para resolver este ponto</h3>
     <p class="cont" style="margin:0 0 8px"><b>${esc(x.achado)}</b> — ${esc(x.obra)}${x.local ? ' • ' + esc(x.local) : ''}</p>
-    <p class="cont">Mande este link ao responsável. Ele abre, descreve o que fez e anexa a foto da solução. A solução chega como <b>“A conferir”</b>: você confere antes de contar como resolvido. O link vale 45 dias.</p>
+    <p class="cont">Mande este link ao responsável. Ele abre, descreve o que fez e anexa a foto da solução. A solução chega como <b>"A conferir"</b>: você confere antes de contar como resolvido. O link vale 45 dias.</p>
     <label class="wide"><span>Link do ponto</span><input id="pt-url" readonly value="${esc(u)}"></label>
     <div class="acts" style="flex-wrap:wrap;gap:8px"><button class="btn" data-act="pt-copiar">Copiar link</button><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Machine — resolver ponto da vistoria (' + x.obra + '): ' + x.achado + '. Link: ' + u)}">WhatsApp</a><button class="btn ghost" data-act="pt-revogar" data-id="${esc(id)}">Cancelar link</button><button class="btn ghost" data-act="fechar">Fechar</button></div></div>`;
   $('#modal').classList.remove('hidden');
@@ -5712,11 +5712,11 @@ async function indEditarSalvar(f){
 /* v27: registro detalhado de atividade (DSS, Pit Stop, notificação, melhoria) com assunto e foto */
 function regDetModal(obraPre){
   const obs = obrasNomes(), tipos = ['Visita técnica', 'DSS realizado', 'Pit Stop', 'Ação do mês', 'Notificação verbal', 'Notificação escrita', 'Melhoria / padrão'];
-  $('#modal').innerHTML = `<div class=”box”><h3>Registro detalhado</h3>
-    <p class=”cont” style=”margin:0 0 8px”>Para registrar um DSS, Pit Stop, ação, visita, notificação ou melhoria com o <b>assunto</b> e, quando houver, a <b>foto</b>. Entra na contagem do indicador e na lista de temas do mês. Você também pode continuar usando “Lançar o dia” só com o número.</p>
-    <form id=”regdetf”><div class=”fgrid”>
-      <label><span>Data</span><input type=”date” name=”data” value=”${hojeISO()}” required></label>
-      <label><span>Obra / local</span><select name=”obra” required><option value=””>—</option>${obs.map(o => `<option ${o === obraPre ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
+  $('#modal').innerHTML = `<div class="box"><h3>Registro detalhado</h3>
+    <p class="cont" style="margin:0 0 8px">Para registrar um DSS, Pit Stop, ação, visita, notificação ou melhoria com o <b>assunto</b> e, quando houver, a <b>foto</b>. Entra na contagem do indicador e na lista de temas do mês. Você também pode continuar usando "Lançar o dia" só com o número.</p>
+    <form id="regdetf"><div class="fgrid">
+      <label><span>Data</span><input type="date" name="data" value="${hojeISO()}" required></label>
+      <label><span>Obra / local</span><select name="obra" required><option value="">—</option>${obs.map(o => `<option ${o === obraPre ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
       <label><span>Tipo</span><select name="tipo" required>${tipos.map(t => `<option>${esc(t)}</option>`).join('')}</select></label>
       <label><span>Quantidade</span><input type="number" name="qtd" min="1" step="1" value="1"></label>
       <label class="wide"><span>Assunto (tema do DSS/Pit Stop; a quem e por quê da notificação; o que foi a melhoria)</span><input name="assunto" maxlength="300" required></label>
@@ -5731,7 +5731,7 @@ async function regDetSalvar(f){
   if(!obra) return toast('Escolha a obra.', true);
   if(assunto.length < 3) return toast('Informe o assunto do registro.', true);
   const evid = ATIV_EVID_K.includes(tipo), file = g('foto').files[0], verbal = g('verbal').checked;
-  if(evid && !file && !verbal) return toast('Anexe uma foto ou marque “registro verbal”.', true);
+  if(evid && !file && !verbal) return toast('Anexe uma foto ou marque "registro verbal".', true);
   if(file && !/^image\/(jpeg|png)$/.test(file.type)) return toast('A foto deve ser JPG ou PNG.', true);
   if(file && file.size > 8 * 1024 * 1024) return toast('Foto maior que 8 MB.', true);
   const linha = {detalhado:'Sim', data:g('data').value, obra, tipo, assunto, qtd:String(Math.max(1, Number(g('qtd').value) || 1)), obs:g('obs').value.trim(), comprovacao: evid ? (file ? 'Anexo' : 'Verbal') : ''};
@@ -5768,7 +5768,7 @@ function ocorEmpSecao(e){
   const neg = l.filter(x => x.negativo === 'Sim' && x.status !== 'Resolvida').length;
   return `<h2>Ocorrências e situações da empresa ${neg ? chip(neg + ' negativa(s) em aberto', 'bad') : ''}</h2>
     <div class="toolbar">${pode ? `<button class="btn" data-act="novo" data-aba="OcorrEmp" data-ref="${esc(e.id)}">+ Registrar ocorrência</button>` : ''}</div>
-    <div class="card">${l.length ? `<table class="crud"><thead><tr><th>Data</th><th>Assunto</th><th>Obra</th><th>Tipo</th><th>Situação</th><th>Fotos</th><th></th></tr></thead><tbody>${l.map(x => `<tr><td>${esc(brData(x.data))}</td><td><b>${esc(x.titulo)}</b><br><small class="cont">${esc(String(x.descricao || '').slice(0, 100))}</small></td><td>${esc(x.obra)}</td><td>${x.negativo === 'Sim' ? chip('Negativo', 'bad') : chip('Informativo', '')}</td><td>${chip(x.status, x.status === 'Resolvida' ? 'ok' : 'warn')}</td><td>${fotosBtn('OcorrEmp', x)}</td><td>${pode ? `<button class="btn ghost sm" data-act="editar" data-aba="OcorrEmp" data-id="${esc(x.id)}">Editar</button> <button class="btn ghost sm" data-act="excluir" data-aba="OcorrEmp" data-id="${esc(x.id)}">Excluir</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="vazio">Nenhuma ocorrência registrada. Use para situações como documentação pendente, trabalho autorizado com pendência, etc. As marcadas como “Negativo” contam no indicador da obra.</p>'}</div>`;
+    <div class="card">${l.length ? `<table class="crud"><thead><tr><th>Data</th><th>Assunto</th><th>Obra</th><th>Tipo</th><th>Situação</th><th>Fotos</th><th></th></tr></thead><tbody>${l.map(x => `<tr><td>${esc(brData(x.data))}</td><td><b>${esc(x.titulo)}</b><br><small class="cont">${esc(String(x.descricao || '').slice(0, 100))}</small></td><td>${esc(x.obra)}</td><td>${x.negativo === 'Sim' ? chip('Negativo', 'bad') : chip('Informativo', '')}</td><td>${chip(x.status, x.status === 'Resolvida' ? 'ok' : 'warn')}</td><td>${fotosBtn('OcorrEmp', x)}</td><td>${pode ? `<button class="btn ghost sm" data-act="editar" data-aba="OcorrEmp" data-id="${esc(x.id)}">Editar</button> <button class="btn ghost sm" data-act="excluir" data-aba="OcorrEmp" data-id="${esc(x.id)}">Excluir</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="vazio">Nenhuma ocorrência registrada. Use para situações como documentação pendente, trabalho autorizado com pendência, etc. As marcadas como "Negativo" contam no indicador da obra.</p>'}</div>`;
 }
 function docsRecebSecao(e){
   const pode = podeMod('DocsRecebidos'), l = (DB.DocsRecebidos || []).filter(x => x.empresaId === e.id).sort((a, b) => String(b.data).localeCompare(String(a.data)));
@@ -5852,7 +5852,7 @@ function obSit(o){
       ${pode ? `<div style="margin-top:8px">${x.status !== 'Resolvida' && x.status !== 'Cancelada' ? `<button class="btn ghost sm" data-act="pend-resolver" data-id="${esc(x.id)}">✓ Resolver</button> ` : ''}<button class="btn ghost sm" data-act="editar" data-aba="Pendencias" data-id="${esc(x.id)}">Editar</button> <button class="btn ghost sm" data-act="excluir" data-aba="Pendencias" data-id="${esc(x.id)}">Excluir</button></div>` : ''}</div>`; };
   return `<div class="nota">Acompanhamentos a resolver (ex.: contato com a gráfica sobre a placa, avaliar uma empresa ou documento, resolver uniformes). Escreva o acompanhamento, a <b>data de resolução</b> e, se quiser, anexe <b>fotos e um arquivo</b>; se passar do prazo sem resolver, vira <b>alerta no topo</b>.</div>
     <div class="toolbar">${pode ? `<button class="btn" data-act="novo" data-aba="Pendencias">+ Novo acompanhamento</button>` : ''}</div>
-    ${l.length ? l.map(card).join('') : '<p class="vazio">Nenhum acompanhamento registrado. Clique em “+ Novo acompanhamento”.</p>'}`;
+    ${l.length ? l.map(card).join('') : '<p class="vazio">Nenhum acompanhamento registrado. Clique em "+ Novo acompanhamento".</p>'}`;
 }
 MOD.AcompContratos = {nome:'Acompanhamentos de contratos', sing:'acompanhamento', semFiltro:1, mesKey:'data',
   nota:'Registre acompanhamentos diários de atividades de contratos. Cada registro fica vinculado a uma obra.',
