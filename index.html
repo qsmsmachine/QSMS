@@ -3092,11 +3092,7 @@ function vEmpFicha(){
     return `<details class="card" style="margin-bottom:16px"><summary style="font-weight:600">📄 Documentos iniciais exigidos (${customDocs.length} itens${isCustom ? ' — personalizado' : ' — padrão'})</summary>
       <div style="margin-top:8px">
         <p class="cont" style="margin:0 0 8px">Lista de documentos exigidos no momento do cadastro de trabalhadores desta empresa. Marque/desmarque para personalizar.</p>
-        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:4px 16px">
-        ${DOCS_TRAB.map((d, i) => `<label style="display:flex;align-items:center;gap:6px;padding:4px 0;font-size:.85rem;cursor:pointer">
-          <input type="checkbox" class="docini-chk" data-idx="${i}" ${customDocs.indexOf(d) >= 0 ? 'checked' : ''} style="margin:0;flex-shrink:0"> ${esc(d)}
-        </label>`).join('')}
-        </div>
+        <div class="chkgrid">${DOCS_TRAB.map((d, i) => `<label class="chk"><input type="checkbox" class="docini-chk" data-idx="${i}" ${customDocs.indexOf(d) >= 0 ? 'checked' : ''}> ${esc(d)}</label>`).join('')}</div>
         <div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap">
           <input type="text" id="docini-novo" placeholder="Novo documento (nome)" style="flex:1;min-width:200px;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem">
           <button class="btn ghost sm" data-act="docini-add" data-eid="${esc(e.id)}">+ Adicionar</button>
