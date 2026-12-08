@@ -1007,7 +1007,7 @@ function campoEspecial(c, v, row){
   }
   if(c.t === 'abas'){
     const sel = String(v || '').split(';').filter(Boolean), pad = !sel.length;
-    const PADRAO = ['dash','lanc','obras','ia','rot','reu','adv','s5','desv','bibdoc','mod','norm','cur','prog','ocor','pir'];
+    const PADRAO = ['dash','lanc','obras','ia','rot','reu','adv','s5','desv','bibdoc','mod','norm','prog','ocor','pir'];
     const ck = (k, l) => `<label class="chk"><input type="checkbox" name="aba_chk" value="${k}" ${(pad ? PADRAO.includes(k) : sel.includes(k)) ? 'checked' : ''}> ${esc(l)}</label>`;
     const menu = NAVS.filter(n => !['adm','tst','minha','gest'].includes(n[0])).map(n => ck(n[0], n[1])).join('');
     const grupo = HUBS.gest.filter(x => !HUB_ADMIN[x[0]]).map(x => ck(x[0], x[1])).join('');
@@ -1347,7 +1347,6 @@ function vFunc(){
     ${kpi('ASO vencido', aso, 'Entre os ativos', aso ? 'bad' : 'ok')}
     ${kpi('Treinamentos vencidos', trV, 'Entre os ativos', trV ? 'bad' : 'ok')}
     ${kpi('EPIs vencidos', ev, 'Último item entregue de cada tipo', ev ? 'bad' : 'ok')}
-    ${kpi('Fichas de EPI sem assinatura', semAss, 'Funcionários com entrega pendente de assinar', semAss ? 'warn' : 'ok')}
   </div>
   <div class="toolbar">${podeMod('Funcionarios') ? '<button class="btn" data-act="novo" data-aba="Funcionarios">+ Novo funcionário</button>' : ''}
     <label>Buscar<input data-ff="q" value="${esc(FF.q)}" placeholder="Nome, função ou matrícula"></label>
@@ -1379,7 +1378,6 @@ function vFicha(){
     return `<tr><td>${esc(t.tipo)}</td><td>${esc(brData(t.emissao))}</td><td>${esc(brData(t.vencimento)) || '—'}</td><td>${esc(t.horas ? t.horas + ' h' : '')}</td><td>${chip(s, s === 'Vencido' ? 'bad' : s === 'A vencer' ? 'warn' : s === 'Em dia' ? 'ok' : '')}</td>
       <td>${key ? `<button class="btn ghost sm" data-act="cert-rap" data-id="${esc(t.id)}">Certificado</button> ` : ''}${pode ? `<button class="btn ghost sm" data-act="editar" data-aba="Treinamentos" data-id="${esc(t.id)}">Editar</button> <button class="btn ghost sm" data-act="excluir" data-aba="Treinamentos" data-id="${esc(t.id)}">Excluir</button>` : ''}</td></tr>`; }).join('');
   const epLin = epis.map(e => `<tr><td>${esc(brData(e.data))}</td><td><b>${esc(e.epi)}</b></td><td>${esc(e.ca)}</td><td>${esc(e.qtd)}</td><td>${e.validade ? esc(brData(e.validade)) + (e.validade < hojeISO() ? ' ' + chip('Vencido', 'bad') : '') : '—'}</td><td>${esc(e.motivo)}</td>
-    <td>${e.assinaturaId ? chip('Ciência na tela (histórico)', 'warn') + '<br><small>' + esc(String(e.assinadoEm || '').slice(0, 16)) + '</small>' : e.assinado === 'Sim' ? chip('Assinado (papel)', 'ok') : chip('Pendente', 'warn')}</td>
     <td>${pode ? `<button class="btn ghost sm" data-act="editar" data-aba="EPIs" data-id="${esc(e.id)}">Editar</button> <button class="btn ghost sm" data-act="excluir" data-aba="EPIs" data-id="${esc(e.id)}">Excluir</button>` : ''}</td></tr>`).join('');
   return `<a class="back" data-act="ficha-voltar" style="cursor:pointer">← Voltar à lista</a>
   <h2 style="margin-top:4px;font-size:1.3rem;text-transform:none;letter-spacing:0;border:0">${esc(f.nome)}</h2>
@@ -1389,20 +1387,19 @@ function vFicha(){
     ${kpi('ASO', aso, f.asoVenc ? 'Vence em ' + brData(f.asoVenc) : 'Informe a data no cadastro', corAso(aso))}
     ${kpi('Treinamentos vencidos', trV, r.tr.length + ' lançado(s)', trV ? 'bad' : 'ok')}
     ${kpi('Documentos', r.docOk + ' de ' + r.docTot, 'Aprovados', r.docOk === r.docTot ? 'ok' : 'warn')}
-    ${kpi('EPIs entregues', epis.length, pend ? pend + ' sem assinatura' : (ev ? ev + ' com validade vencida' : 'Todos assinados'), pend || ev ? 'warn' : 'ok')}
+    ${kpi('EPIs entregues', epis.length, ev ? ev + ' com validade vencida' : 'Em dia', ev ? 'warn' : 'ok')}
     ${kpi('Pontos de segurança', (saldo > 0 ? '+' : '') + saldo, regs.length + ' registro(s)', saldo > 0 ? 'ok' : saldo < 0 ? 'bad' : '')}
     ${kpi('Ocorrências', oc.length, 'Como envolvido', oc.length ? 'warn' : 'ok')}
   </div>
   <h2>ASO e treinamentos aplicados</h2>
   <div class="card"><p class="cont" style="margin:0 0 8px"><b>ASO:</b> ${f.asoData ? 'realizado em ' + esc(brData(f.asoData)) + ', ' : ''}${f.asoVenc ? 'vence em ' + esc(brData(f.asoVenc)) : 'sem data de vencimento (informe em Editar cadastro)'} ${chip(aso, corAso(aso))}</p>
     ${tr.length ? `<table class="crud"><thead><tr><th>Treinamento</th><th>Realizado em</th><th>Vencimento</th><th>Carga horária</th><th>Situação</th><th></th></tr></thead><tbody>${trLin}</tbody></table>` : '<p class="vazio">Nenhum treinamento lançado. Use “Aplicar treinamentos e gerar certificados”.</p>'}</div>
-  ${provasSecao(p => p.funcId === f.id)}
   <h2>Documentos do funcionário</h2>
   <div class="toolbar">${pode ? `<button class="btn" data-act="conf-abrir" data-t="func" data-id="${esc(f.id)}">Conferir documentos</button><button class="btn ghost" data-act="func-aprovar" data-id="${esc(f.id)}">Aprovar toda a documentação (rápido)</button>` : ''}</div>
   <div class="card">${docTabHead}${docLinhas('FuncDocs', lista, m, f.id, 'funcId', pode, false)}</tbody></table></div>
   <h2>Ficha de EPI (NR-06)</h2>
   <div class="toolbar">${pode ? `<button class="btn" data-act="epi-lote" data-id="${esc(f.id)}">+ Lançar entrega de EPIs (vários itens)</button>` : ''}<button class="btn ghost" data-act="ficha-epi" data-id="${esc(f.id)}">Imprimir ficha de EPI</button></div>
-  <div class="card">${epis.length ? `<table class="crud"><thead><tr><th>Entrega</th><th>EPI</th><th>CA</th><th>Qtd</th><th>Validade</th><th>Motivo</th><th>Assinatura</th><th></th></tr></thead><tbody>${epLin}</tbody></table>` : '<p class="vazio">Nenhum EPI lançado. Use “Lançar entrega de EPIs” para escrever item por item, com o CA.</p>'}</div>
+  <div class=”card”>${epis.length ? `<table class=”crud”><thead><tr><th>Entrega</th><th>EPI</th><th>CA</th><th>Qtd</th><th>Validade</th><th>Motivo</th><th></th></tr></thead><tbody>${epLin}</tbody></table>` : '<p class=”vazio”>Nenhum EPI lançado. Use “Lançar entrega de EPIs” para escrever item por item, com o CA.</p>'}</div>
   <h2>Registros de segurança</h2>${vCrud('RegistrosSeg')}
   ${oc.length ? `<h2>Ocorrências em que aparece</h2><div class="card"><table class="crud"><thead><tr><th>Data</th><th>Obra</th><th>Tipo</th><th>Descrição</th></tr></thead><tbody>${oc.map(o => `<tr><td>${esc(brData(o.data))}</td><td>${esc(o.obra)}</td><td>${chip(o.tipo, corOcor(o.tipo))}</td><td class="txt">${esc(o.descricao)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
 }
@@ -1482,7 +1479,7 @@ function epiLinhaHTML(v){ v = v || {}; return `<tr><td><input data-ei="epi" list
 function epiLote(funcId){
   const f = funcDe(funcId); if(!f) return;
   $('#modal').innerHTML = `<div class="box wide-box"><h3>Entrega de EPIs — ${esc(f.nome)}</h3>
-    <p class="cont">Escreva item por item o que ele recebeu, com o número do CA. Depois, imprima a ficha ou envie o link para ele assinar no celular.</p>
+    <p class="cont">Escreva item por item o que ele recebeu, com o número do CA. Depois, imprima a ficha de EPI.</p>
     <div class="fgrid"><label><span>Data da entrega</span><input type="date" id="el-data" value="${hojeISO()}" max="${hojeISO()}"></label>
       <label><span>Motivo</span><select id="el-mot">${['Entrega inicial', 'Substituição por desgaste', 'Substituição por perda', 'Troca por validade', 'Outro'].map(o => `<option>${o}</option>`).join('')}</select></label></div>
     <datalist id="epi-sug">${EPI_LISTA.map(o => `<option value="${esc(o)}">`).join('')}</datalist>
@@ -3065,7 +3062,6 @@ function vTrabFicha(){
   </div>
   ${t.motivo ? `<div class="alert ${t.status === 'Reprovado' ? 'bad' : ''}"><b>Justificativa:</b> ${esc(t.motivo)}</div>` : ''}
   ${t.outrosTrein ? `<p class="cont">Outros treinamentos: ${esc(t.outrosTrein)}</p>` : ''}
-  ${provasSecao(p => p.trabId === t.id)}
   <h2>Documentos do trabalhador</h2><div class="card">${docTabHead}${docLinhas('TercDocs', lista, m, t.id, 'trabId', pode, false)}</tbody></table></div>`;
 }
 function vEmpFicha(){
@@ -4847,13 +4843,13 @@ async function backupAgora(btn){
 const NAVS = [['dash','Visão geral'],['acoes','Central de ações'],['ind','Indicadores'],['lanc','Lançamentos gerais'],['obras','Obras'],['contr','Contratos'],['docm','Documentação mensal'],['gest','Gestão e registros'],['tst','Avaliação TST'],['minha','Minha avaliação'],['ia','IA externa (dúvidas)'],['adm','Administração']];
 // grupo único "Gestão e registros" com sub-abas (antes eram abas soltas no menu)
 const HUBS = {
-  gest:[['rot','Rotina diária'],['reu','Reuniões e atas'],['adv','Advertências'],['s5','5S (análise)'],['desv','Desvios (análise)'],['bibdoc','Biblioteca'],['mod','Modelos para imprimir'],['norm','Normas e legislação'],['cur','Treinamentos e provas'],['prog','PGR / PCMSO por obra'],['ger','Gestão SST'],['camp','Campanhas'],['ocor','Ocorrências'],['pir','Pirâmide de Bird']]
+  gest:[['rot','Rotina diária'],['reu','Reuniões e atas'],['adv','Advertências'],['s5','5S (análise)'],['desv','Desvios (análise)'],['bibdoc','Biblioteca'],['mod','Modelos para imprimir'],['norm','Normas e legislação'],['prog','PGR / PCMSO por obra'],['ger','Gestão SST'],['camp','Campanhas'],['ocor','Ocorrências'],['pir','Pirâmide de Bird']]
 };
 const HUB_ADMIN = {ger:1, camp:1};   // sub-abas só do administrador
 let SUBV = {gest:'rot'};
 // usuários já cadastrados com as chaves antigas continuam vendo as sub-abas correspondentes
-const ABA_COMPAT = {bib:['bibdoc','mod'], ocor:['ocor','pir'], sst:['norm','cur','prog','ger','camp'], insp:['obras'], terc:['obras'], func:['obras']};
-const ALIAS = {prog:['gest','prog'], pir:['gest','pir'], norm:['gest','norm'], ger:['gest','ger'], camp:['gest','camp'], trein:['func','venc'], ocor:['gest','ocor'], bib:['gest','bibdoc'], reu:['gest','reu'], rot:['gest','rot'], adv:['gest','adv'], s5:['gest','s5'], desv:['gest','desv'], sst:['gest','norm'], mod:['gest','mod'], cur:['gest','cur'], bibdoc:['gest','bibdoc']};   // atalhos antigos continuam funcionando
+const ABA_COMPAT = {bib:['bibdoc','mod'], ocor:['ocor','pir'], sst:['norm','prog','ger','camp'], insp:['obras'], terc:['obras'], func:['obras']};
+const ALIAS = {prog:['gest','prog'], pir:['gest','pir'], norm:['gest','norm'], ger:['gest','ger'], camp:['gest','camp'], ocor:['gest','ocor'], bib:['gest','bibdoc'], reu:['gest','reu'], rot:['gest','rot'], adv:['gest','adv'], s5:['gest','s5'], desv:['gest','desv'], sst:['gest','norm'], mod:['gest','mod'], bibdoc:['gest','bibdoc']};   // atalhos antigos continuam funcionando
 /* =====================================================================
    v22: modelos para imprimir (lista de presença, APRs, checklists, PT, inspeção de EPI, FM-032)
    ===================================================================== */
@@ -6603,7 +6599,7 @@ function vObras(){
 function vObraFicha(o){
   const corp = ehCorp(o);
   const C = {resumo:obResumo, sit:obSit, vist:obVist, fotos:obFotos, ext:obExt, terc:obTercFull, camp:obCamp, docs:obDocs, apont:obApont, func:obFunc};
-  const tabs = corp ? [['sit','Acompanhamentos'],['func','Funcionários Machine'],['terc','Terceiros'],['docs','Documentos'],['fotos','Fotos'],['apont','Apontamentos ao gestor']] : OB_TABS;
+  const tabs = corp ? [['sit','Acompanhamentos'],['terc','Terceiros'],['docs','Documentos'],['fotos','Fotos'],['apont','Apontamentos ao gestor']] : OB_TABS;
   let tab = OBV.tab; if(!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
   const pode = EU.perfil !== 'leitor';
   return `<div class="toolbar" style="align-items:center"><button class="btn ghost" data-act="obra-voltar">◀ Obras</button><h2 style="margin:0">${corp ? '🏢 Corporativo / Geral' : esc(o)}</h2></div>
