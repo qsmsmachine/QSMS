@@ -66,6 +66,33 @@ const OK = ['Aprovado', 'Aprovado com ressalva', 'Não se aplica'];
 const cor = e => e === 'Aprovado' || e === 'Aprovado com ressalva' ? 'ok' : e === 'Reprovado' || e === 'Vencido' ? 'bad' : e === 'Aguardando' ? 'info' : e === 'Não se aplica' ? '' : 'warn';
 const rot = e => e === 'Aguardando' ? 'Em análise pela Machine' : e === 'Pendente' ? 'Falta enviar' : e === 'Reprovado' ? 'Recusado' : e;
 const faltam = l => l.filter(d => OK.indexOf(d.estado) < 0 && d.estado !== 'Aguardando').length;
+const MULTI_NR = 'Outras NRs (de acordo com a função)';
+const MULTI_MAX = 8;
+function isNrExtra(doc) { return /^Outras NRs \(\d+\)$/.test(doc); }
+function multiNrExtra(docs, trabId) {
+  var base = null;
+  for (var i = 0; i < docs.length; i++) { if (docs[i].doc === MULTI_NR) { base = docs[i]; break; } }
+  if (!base) return '';
+  var nums = docs.filter(function(d) { return isNrExtra(d.doc); });
+  nums.sort(function(a, b) { return +(a.doc.match(/\((\d+)\)/)||[,0])[1] - +(b.doc.match(/\((\d+)\)/)||[,0])[1]; });
+  var baseEnviado = base.enviado || OK.indexOf(base.estado) >= 0 || base.estado === 'Aguardando';
+  var totalSlots = (baseEnviado ? 1 : 0) + nums.length;
+  var canAdd = totalSlots < MULTI_MAX;
+  var nextN = nums.length > 0 ? Math.max.apply(null, nums.map(function(d) { return +(d.doc.match(/\((\d+)\)/)||[,0])[1]; })) + 1 : 2;
+  var addKey = 'trab|' + trabId + '|Outras NRs (' + nextN + ')';
+  var html = '';
+  nums.forEach(function(d) { html += linhaDoc(d, 'trab', trabId); });
+  if (canAdd) {
+    if (ABERTO === addKey) {
+      html += '<div class="up"><label style="margin:0">Arquivo (PDF, JPG ou PNG, até ' + D.maxMb + ' MB)</label><input type="file" id="arq" accept="application/pdf,image/jpeg,image/png">' +
+        '<label style="margin:0">Data de realização / emissão</label><input type="date" id="dt" max="' + new Date().toISOString().slice(0,10) + '">' +
+        '<div style="display:flex;gap:8px"><button class="mini ghost" data-x="1" type="button">Cancelar</button><button class="mini" id="envia" type="button" style="flex:1">Enviar NR</button></div><p class="mut" id="msg" style="margin:0"></p></div>';
+    } else {
+      html += '<div class="doc"><button class="mini" data-k="' + esc(addKey) + '" type="button">+ Adicionar outra NR (' + totalSlots + '/' + MULTI_MAX + ')</button></div>';
+    }
+  }
+  return html;
+}
 function linhaDoc(d, alvo, trabId) {
   const k = alvo + '|' + (trabId || '') + '|' + d.doc, ab = ABERTO === k;
   const nk = 'na|' + alvo + '|' + (trabId || '') + '|' + d.doc, abNA = ABERTO === nk;
@@ -106,7 +133,7 @@ function pintar(aviso) {
     + ccHtml
     + `<div class="card"><h2>Documentos da empresa</h2>${D.docs.map(d => linhaDoc(d, 'emp')).join('')}</div>`
     + `<div class="card"><h2>Trabalhadores na obra (${D.trabs.length}${D.max ? ' de ' + D.max : ''})</h2><p class="mut">Toque no nome para abrir os documentos de cada um. Para tirar alguém da obra, use <b>Desmobilizar</b> — não é possível excluir trabalhador.</p>
-      ${D.trabs.map(t => { const f = faltam(t.docs), dk = 'desmob|' + t.id; return `<details data-t="${esc(t.id)}" ${ABERTOS.has(t.id) ? 'open' : ''}><summary><span class="n">${esc(t.nome)}<small style="display:block;font-weight:400;color:var(--mut)">${esc(t.funcao)}</small></span><span class="tag ${t.liberado === 'Sim' ? 'ok' : f ? 'bad' : 'info'}">${t.liberado === 'Sim' ? 'Liberado' : f ? 'Faltam ' + f : 'Em análise'}</span></summary><div class="in">${t.docs.map(d => linhaDoc(d, 'trab', t.id)).join('')}
+      ${D.trabs.map(t => { const f = faltam(t.docs), dk = 'desmob|' + t.id; return `<details data-t="${esc(t.id)}" ${ABERTOS.has(t.id) ? 'open' : ''}><summary><span class="n">${esc(t.nome)}<small style="display:block;font-weight:400;color:var(--mut)">${esc(t.funcao)}</small></span><span class="tag ${t.liberado === 'Sim' ? 'ok' : f ? 'bad' : 'info'}">${t.liberado === 'Sim' ? 'Liberado' : f ? 'Faltam ' + f : 'Em análise'}</span></summary><div class="in">${t.docs.filter(d => !isNrExtra(d.doc)).map(d => linhaDoc(d, 'trab', t.id)).join('')}${multiNrExtra(t.docs, t.id)}
         <div style="margin-top:8px;text-align:right">${ABERTO === dk ? `<div class="up" style="text-align:left"><b>Desmobilizar ${esc(t.nome)} da obra</b><label style="margin:6px 0 0">Data de saída da obra</label><input type="date" id="dmdt" max="${new Date().toISOString().slice(0, 10)}"><label style="margin:6px 0 0">Motivo da desmobilização</label><textarea id="dmmot" rows="2" placeholder="Ex.: fim do contrato, troca de equipe, pedido de demissão"></textarea><div style="display:flex;gap:8px;margin-top:8px"><button class="mini ghost" data-x="1" type="button">Cancelar</button><button class="mini" id="dmok" type="button" style="flex:1">Confirmar desmobilização</button></div><p class="mut" id="dmmsg" style="margin:0"></p></div>` : `<button class="mini ghost" data-dm="${esc(t.id)}" type="button">Desmobilizar da obra</button>`}</div></div></details>`; }).join('') || '<p class="mut">Nenhum trabalhador cadastrado.</p>'}
       ${D.max && D.trabs.length >= D.max ? '<p class="mut" style="color:var(--bad)">Limite de ' + D.max + ' trabalhadores atingido. Desmobilize quem saiu da obra para liberar vagas, ou fale com a Segurança do Trabalho.</p>' : ''}
       <h2 style="margin-top:14px">Adicionar trabalhador</h2><label for="tn">Nome completo</label><input type="text" id="tn" maxlength="80"><label for="tf">Função</label><input type="text" id="tf" maxlength="60">
