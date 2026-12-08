@@ -1007,7 +1007,7 @@ function campoEspecial(c, v, row){
   }
   if(c.t === 'abas'){
     const sel = String(v || '').split(';').filter(Boolean), pad = !sel.length;
-    const PADRAO = ['dash','lanc','obras','ia','rot','reu','adv','s5','desv','bibdoc','mod','norm','prog','ocor','pir'];
+    const PADRAO = ['dash','lanc','obras','ia','rot','reu','adv','s5','desv','bibdoc','norm','prog','ocor','pir'];
     const ck = (k, l) => `<label class="chk"><input type="checkbox" name="aba_chk" value="${k}" ${(pad ? PADRAO.includes(k) : sel.includes(k)) ? 'checked' : ''}> ${esc(l)}</label>`;
     const menu = NAVS.filter(n => !['adm','tst','minha','gest'].includes(n[0])).map(n => ck(n[0], n[1])).join('');
     const grupo = HUBS.gest.filter(x => !HUB_ADMIN[x[0]]).map(x => ck(x[0], x[1])).join('');
@@ -4843,13 +4843,13 @@ async function backupAgora(btn){
 const NAVS = [['dash','Visão geral'],['acoes','Central de ações'],['ind','Indicadores'],['lanc','Lançamentos gerais'],['obras','Obras'],['contr','Contratos'],['docm','Documentação mensal'],['gest','Gestão e registros'],['tst','Avaliação TST'],['minha','Minha avaliação'],['ia','IA externa (dúvidas)'],['adm','Administração']];
 // grupo único "Gestão e registros" com sub-abas (antes eram abas soltas no menu)
 const HUBS = {
-  gest:[['rot','Rotina diária'],['reu','Reuniões e atas'],['adv','Advertências'],['s5','5S (análise)'],['desv','Desvios (análise)'],['bibdoc','Biblioteca'],['mod','Modelos para imprimir'],['norm','Normas e legislação'],['prog','PGR / PCMSO por obra'],['ger','Gestão SST'],['camp','Campanhas'],['ocor','Ocorrências'],['pir','Pirâmide de Bird']]
+  gest:[['rot','Rotina diária'],['reu','Reuniões e atas'],['adv','Advertências'],['s5','5S (análise)'],['desv','Desvios (análise)'],['bibdoc','Biblioteca'],['norm','Normas e legislação'],['prog','PGR / PCMSO por obra'],['ger','Gestão SST'],['camp','Campanhas'],['ocor','Ocorrências'],['pir','Pirâmide de Bird']]
 };
 const HUB_ADMIN = {ger:1, camp:1};   // sub-abas só do administrador
 let SUBV = {gest:'rot'};
 // usuários já cadastrados com as chaves antigas continuam vendo as sub-abas correspondentes
-const ABA_COMPAT = {bib:['bibdoc','mod'], ocor:['ocor','pir'], sst:['norm','prog','ger','camp'], insp:['obras'], terc:['obras'], func:['obras']};
-const ALIAS = {prog:['gest','prog'], pir:['gest','pir'], norm:['gest','norm'], ger:['gest','ger'], camp:['gest','camp'], ocor:['gest','ocor'], bib:['gest','bibdoc'], reu:['gest','reu'], rot:['gest','rot'], adv:['gest','adv'], s5:['gest','s5'], desv:['gest','desv'], sst:['gest','norm'], mod:['gest','mod'], bibdoc:['gest','bibdoc']};   // atalhos antigos continuam funcionando
+const ABA_COMPAT = {bib:['bibdoc'], ocor:['ocor','pir'], sst:['norm','prog','ger','camp'], insp:['obras'], terc:['obras'], func:['obras']};
+const ALIAS = {prog:['gest','prog'], pir:['gest','pir'], norm:['gest','norm'], ger:['gest','ger'], camp:['gest','camp'], ocor:['gest','ocor'], bib:['gest','bibdoc'], reu:['gest','reu'], rot:['gest','rot'], adv:['gest','adv'], s5:['gest','s5'], desv:['gest','desv'], sst:['gest','norm'], bibdoc:['gest','bibdoc']};   // atalhos antigos continuam funcionando
 /* =====================================================================
    v22: modelos para imprimir (lista de presença, APRs, checklists, PT, inspeção de EPI, FM-032)
    ===================================================================== */
@@ -5383,8 +5383,6 @@ function posRender(){
     document.querySelectorAll('[data-act="func-aprovar"],[data-act="epi-lote"],[data-act="epi-link"],[data-act="os-abrir"],[data-act="cert-go"],[data-act="cert-rap"],[data-act="ficha-epi"],[data-act="conf-abrir"],[data-act="fsub"][data-s="modelos"]').forEach(b => b.remove());
     document.querySelectorAll('[data-act="novo"],[data-act="editar"],[data-act="excluir"]').forEach(b => { if(b.dataset.aba && !ADMTVO_ABAS.includes(b.dataset.aba)) b.remove(); });
   }
-  if(VIEW === 'gest' && SUBV.gest === 'mod') modPintar();
-  if(VIEW === 'gest' && SUBV.gest === 'cur') curPintar();
   if(VIEW === 'obras' && OBV.obra) carregarImgs('#obra-cont');
 }
 const vCur0 = vCur;
