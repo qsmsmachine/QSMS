@@ -658,10 +658,13 @@ function statsObra(ob, mes){
     else if(t==='Fatal'){ s.fat++; s.dias += num(o.diasPerdidos); }
   });
   const lt = new Set(); (DB.InspCampo || []).forEach(x => { if(x.obra === ob && !x.origem && String(x.data).slice(0,7) === mes) lt.add(x.lote); }); s.insp += lt.size;
+  var _tstDias = new Set();
   (DB.Atividades || []).forEach(x => {
     if(x.obra !== ob || String(x.data).slice(0,7) !== mes) return;
-    const k = ATIV_K[x.tipo]; if(k) s[k] += num(x.qtd);
+    const k = ATIV_K[x.tipo]; if(k && k !== 'acomp') s[k] += num(x.qtd);
+    if(x.email){ var _eu = (DB.Equipe || []).find(function(u){ return u.email === x.email; }); if(_eu && _eu.cargo === 'TST') _tstDias.add(x.data); }
   });
+  s.acomp += _tstDias.size;
   desvios().forEach(d => {
     if(d.data.slice(0,7) !== mes || d.obra !== ob) return;
     s.desvA++; if(d.status === 'Concluído') s.desvT++;
@@ -751,14 +754,14 @@ const MOD = {
     campos:[
       {k:'mes',l:'Mês',t:'month',req:1}, OBRA,
       {k:'hht',l:'HHT (horas-homem trabalhadas)',t:'num'},
-      {k:'vt',l:'Visitas técnicas',t:'num'}, {k:'acomp',l:'Acompanhamentos de obra',t:'num'},
+      {k:'vt',l:'Acomp. obra (coord.)',t:'num'}, {k:'acomp',l:'Acomp. obra (TST)',t:'num'},
       {k:'dss',l:'DSS realizados',t:'num'}, {k:'pit',l:'Pit Stops',t:'num'}, {k:'acoes',l:'Ações do mês',t:'num'},
       {k:'insp',l:'Inspeções de campo',t:'num'}, {k:'pt',l:'PT emitidas',t:'num'}, {k:'apr',l:'APR realizadas',t:'num'},
       {k:'nv',l:'Notificações verbais',t:'num'}, {k:'ne',l:'Notificações escritas',t:'num'},
       {k:'melh',l:'Melhorias / padrão',t:'num'},
       {k:'desvA',l:'Desvios apontados',t:'num'}, {k:'desvT',l:'Desvios tratados',t:'num'}
     ],
-    cols:['mes','obra','hht',{l:'VT',f:r=>r.vt||''},{l:'DSS',f:r=>r.dss||''},{l:'PT',f:r=>r.pt||''},{l:'APR',f:r=>r.apr||''}],
+    cols:['mes','obra','hht',{l:'Acomp. coord.',f:r=>r.vt||''},{l:'DSS',f:r=>r.dss||''},{l:'PT',f:r=>r.pt||''},{l:'APR',f:r=>r.apr||''}],
     ordem:(a,b) => b.mes.localeCompare(a.mes) || a.obra.localeCompare(b.obra),
     padrao:() => ({mes:F.mes, obra:F.obra})
   },
@@ -1825,7 +1828,7 @@ function vIA(){
 }
 function resumoCtx(){
   const o = selObras(), t = statsMes(F.mes, o), tc = terc(o);
-  return `Indicadores de ${nomeMes(F.mes)} (${F.obra || 'todas as obras'}): visitas técnicas ${t.vt}; DSS ${t.dss}; Pit Stops ${t.pit}; inspeções ${t.insp}; desvios apontados ${t.desvA} e tratados ${t.desvT}; quase-acidentes ${t.qa}; incidentes ${t.inc}; acidentes sem afastamento ${t.acSem}; acidentes com afastamento ${t.acCpt}. Terceiros: ${tc.total} trabalhadores, ${tc.aprov} aprovados, ${tc.ress} com ressalva, ${tc.rep} reprovados, ${tc.aguard} aguardando liberação.`;
+  return `Indicadores de ${nomeMes(F.mes)} (${F.obra || 'todas as obras'}): acomp. obra (coord.) ${t.vt}; DSS ${t.dss}; Pit Stops ${t.pit}; inspeções ${t.insp}; desvios apontados ${t.desvA} e tratados ${t.desvT}; quase-acidentes ${t.qa}; incidentes ${t.inc}; acidentes sem afastamento ${t.acSem}; acidentes com afastamento ${t.acCpt}. Terceiros: ${tc.total} trabalhadores, ${tc.aprov} aprovados, ${tc.ress} com ressalva, ${tc.rep} reprovados, ${tc.aguard} aguardando liberação.`;
 }
 const campo = (m,k) => m.campos.find(c => c.k === k) || {k, l:k, t:'text'};
 const fmtCampo = (c,v) => c.t==='date' ? esc(brData(v)) : c.t==='month' ? esc(nomeMes(v)) : esc(v);
@@ -2071,7 +2074,7 @@ function vDash(){
     <div class="card" data-gid="g4" ${gh('g4')}><h3>Conformidade de terceiros por obra</h3><div class="chart"><canvas id="g4"></canvas></div><p class="cap">${tc.total} trabalhador(es) • ${tc.empresas} empresa(s) • ${dr.aval} de ${dr.total} documento(s) avaliado(s)</p></div>
     <div class="card" data-gid="g8" ${gh('g8')}><h3>Documentos de terceiros avaliados por obra</h3><div class="chart"><canvas id="g8"></canvas></div><p class="cap">${dr.aval} avaliado(s) • ${dr.pend} pendente(s) • ${dr.venc} vencido(s) • ${dr.trabAval} de ${dr.trabTot} trabalhadores com documentos avaliados</p></div>
     <div class="card" data-gid="g9" ${gh('g9')}><h3>Vínculo dos terceiros (CLT × PJ/MEI)</h3><div class="chart"><canvas id="g9"></canvas></div><p class="cap">${vr.clt} CLT • ${vr.mei} PJ/MEI${vr.nd ? ' • ' + vr.nd + ' sem informação' : ''}</p></div>
-    <div class="card" data-gid="g5" ${gh('g5')}><h3>Atividades preventivas por obra — ${esc(nomeMes(mes))}</h3><div class="chart"><canvas id="g5"></canvas></div><p class="cap">${t.vt} visita(s) técnica(s) • ${t.acomp} acompanhamento(s) de obra • ${t.dss} DSS • ${t.pit} Pit Stop(s) • ${t.insp} inspeção(ões) • ${t.pt} PT • ${t.apr} APR • ${t.urg} ação(ões) de urgência</p></div>
+    <div class="card" data-gid="g5" ${gh('g5')}><h3>Atividades preventivas por obra — ${esc(nomeMes(mes))}</h3><div class="chart"><canvas id="g5"></canvas></div><p class="cap">${t.vt} acomp. coord. • ${t.acomp} acomp. TST • ${t.dss} DSS • ${t.pit} Pit Stop(s) • ${t.insp} inspeção(ões) • ${t.pt} PT • ${t.apr} APR • ${t.urg} ação(ões) de urgência</p></div>
     <div class="card" data-gid="g10" ${gh('g10')}><h3>Atividades preventivas — evolução 12 meses</h3><div class="chart"><canvas id="g10"></canvas></div><p class="cap" id="c10"></p></div>
     <div class="card" data-gid="g11" ${gh('g11')}><h3>PT / APR / Notificações — evolução 12 meses</h3><div class="chart"><canvas id="g11"></canvas></div><p class="cap" id="c11"></p></div>
     <div class="card" data-gid="g12" ${gh('g12')}><h3>Dias sem acidentes / incidentes por obra</h3><div class="chart"><canvas id="g12"></canvas></div><p class="cap" id="c12"></p></div>
@@ -2086,8 +2089,8 @@ function vDash(){
   <div class="print-head"><h1>Relatório mensal de segurança do trabalho</h1><p>${esc(nomeMes(mes))} • ${esc(F.obra || 'Todas as obras')}</p></div>
   ${filtroBar('<button class="btn" data-act="pdf">Gerar relatório em PDF</button> <button class="btn ghost" data-act="comparativo">📊 Comparativo mensal</button> <button class="btn ghost" data-act="exportar-dash">⬇ Exportar dados / gráficos</button>')}
   <div class="grid">
-    ${kpi('Visitas técnicas', t.vt, 'Coordenação / gestão', '', D(t.vt,p.vt))}
-    ${kpi('Acompanhamento de obra', t.acomp, 'Dia a dia do TST', '', D(t.acomp,p.acomp))}
+    ${kpi('Acomp. obra (coord.)', t.vt, 'Coordenação / gestão', '', D(t.vt,p.vt))}
+    ${kpi('Acomp. obra (TST)', t.acomp, 'Dias com lançamento do TST', '', D(t.acomp,p.acomp))}
     ${kpi('DSS e Pit Stops', t.dss+t.pit, `${t.dss} DSS • ${t.pit} Pit Stops`, '', D(t.dss+t.pit,p.dss+p.pit))}
     ${kpi('Ações de urgência', t.urg, `${t.pts} ponto(s) a solucionar levantado(s)`, '', D(t.urg,p.urg))}
     ${kpi('Inspeções de segurança', t.insp, `${t.acoes} ações do mês`, '', D(t.insp,p.insp))}
@@ -2109,6 +2112,8 @@ function vDash(){
     ${kpi('Treinamentos/ASO vencidos', venc, `${avenc} a vencer em 30 dias`, venc?'bad':'ok')}
     ${(()=>{ const fa=DB.Funcionarios.filter(f=>f.status==='Ativo'), av=fa.filter(f=>asoSt(f)==='Vencido').length, aa=fa.filter(f=>asoSt(f)==='A vencer').length; return kpi('ASO próprios vencidos', av, aa+' a vencer em 30 dias', av?'bad':'ok'); })()}
     ${kpi('Plano de ação em aberto', abertos.length, `${atras} atrasada(s)`, atras?'bad':'')}
+    ${(()=>{ const ea=(DB.Empresas||[]).filter(e=>obras.indexOf(e.obra)>=0 && e.status==='Ativa'), et=ea.length, ad=ea.filter(e=>e.aditivo==='Sim').length, cv=ea.filter(e=>e.contratoFim && diasEntre(hoje,e.contratoFim)<0).length, c30=ea.filter(e=>e.contratoFim && diasEntre(hoje,e.contratoFim)>=0 && diasEntre(hoje,e.contratoFim)<=30).length; return kpi('Contratos ativos', et, (ad?ad+' aditivado(s) • ':'')+(cv?cv+' vencido(s) • ':'')+c30+' vence(m) em 30 dias', cv?'bad':c30?'warn':'ok'); })()}
+    ${(()=>{ var dm=(DB.DocsMensais||[]).filter(d=>obras.indexOf(d.obra)>=0 && d.mes===mes), tot=dm.length, ap=dm.filter(d=>d.status==='Aprovado').length, env=dm.filter(d=>d.status==='Enviado').length, rep=dm.filter(d=>d.status==='Reprovado').length, pen=dm.filter(d=>d.status==='Pendente'||!d.status).length; return kpi('Doc. mensal', tot?ap+'/'+tot:'—', tot?(env?' '+env+' enviado(s)':'')+(rep?' '+rep+' reprovado(s)':'')+(pen?' '+pen+' pendente(s)':''):'Nenhum documento no mês', tot?(ap===tot?'ok':rep?'bad':pen?'warn':'info'):''); })()}
   </div>
 
   <h2>Gráficos do mês</h2>
@@ -2116,7 +2121,7 @@ function vDash(){
 
   <h2>Indicadores por obra — ${esc(nomeMes(mes))}</h2>
   <div class="card"><table>
-    <thead><tr><th>Obra</th><th>Visitas</th><th>Acomp. obra</th><th>DSS</th><th>Pit Stop</th><th>Inspeções</th><th>Desvios</th><th>Tratados</th><th>% Resolução</th><th>Quase-ac.</th><th>Incid.</th><th>Ac. s/ afast.</th><th>Ac. c/ afast.</th><th>PT</th><th>APR</th><th>Notif.</th>${podeEditar() ? '<th></th>' : ''}</tr></thead>
+    <thead><tr><th>Obra</th><th>Acomp. coord.</th><th>Acomp. TST</th><th>DSS</th><th>Pit Stop</th><th>Inspeções</th><th>Desvios</th><th>Tratados</th><th>% Resolução</th><th>Quase-ac.</th><th>Incid.</th><th>Ac. s/ afast.</th><th>Ac. c/ afast.</th><th>PT</th><th>APR</th><th>Notif.</th>${podeEditar() ? '<th></th>' : ''}</tr></thead>
     <tbody>${obras.map(o => { const s = statsObra(o,mes), r = pct(s.desvT,s.desvA); const indReg = (DB.Indicadores||[]).find(x => x.mes === mes && x.obra === o); return `<tr><td><b>${esc(o)}</b></td><td>${s.vt}</td><td>${s.acomp}</td><td>${s.dss}</td><td>${s.pit}</td><td>${s.insp}</td><td>${s.desvA}</td><td>${s.desvT}</td><td>${bar(r)}<small>${fmtP(r)}</small></td><td>${s.qa}</td><td>${s.inc}</td><td>${s.acSem}</td><td>${s.acCpt}</td><td>${s.pt}</td><td>${s.apr}</td><td>${s.nv+s.ne}</td>${podeEditar() ? `<td><button class="btn ghost sm" data-act="ind-edit" data-o="${esc(o)}" data-m="${esc(mes)}" data-id="${indReg ? esc(indReg.id) : ''}" title="Editar indicadores manuais desta obra">✏️</button></td>` : ''}</tr>`; }).join('')}
     <tr class="total"><td>TOTAL</td><td>${t.vt}</td><td>${t.acomp}</td><td>${t.dss}</td><td>${t.pit}</td><td>${t.insp}</td><td>${t.desvA}</td><td>${t.desvT}</td><td>${bar(res)}<small>${fmtP(res)}</small></td><td>${t.qa}</td><td>${t.inc}</td><td>${t.acSem}</td><td>${t.acCpt}</td><td>${t.pt}</td><td>${t.apr}</td><td>${t.nv+t.ne}</td>${podeEditar() ? '<td></td>' : ''}</tr></tbody></table></div>
 
@@ -2228,15 +2233,15 @@ function graficosDash(){
     options:{indexAxis:'y', plugins:{legend:{display:false}, datalabels:DLv}, scales:{x:{beginAtZero:true, ticks:{precision:0}}}}});
   const g5d = porAll.map(x => ({o:x.o, s:x.s, tot:x.s.vt+x.s.acomp+x.s.dss+x.s.pit+x.s.insp})).sort((a,b) => b.tot - a.tot);
   mk('g5', {type:'bar', data:{labels:g5d.map(x=>x.o), datasets:[
-    {label:'Visitas técnicas (coord./gestor)', data:g5d.map(x=>x.s.vt), backgroundColor:C.acc},
-    {label:'Acompanhamento de obra (TST)', data:g5d.map(x=>x.s.acomp), backgroundColor:'#8a5cc8'},
+    {label:'Acomp. obra (coord.)', data:g5d.map(x=>x.s.vt), backgroundColor:C.acc},
+    {label:'Acomp. obra (TST)', data:g5d.map(x=>x.s.acomp), backgroundColor:'#8a5cc8'},
     {label:'DSS', data:g5d.map(x=>x.s.dss), backgroundColor:C.ok},
     {label:'Pit Stops', data:g5d.map(x=>x.s.pit), backgroundColor:C.ouro},
     {label:'Inspeções', data:g5d.map(x=>x.s.insp), backgroundColor:C.info}]},
     options:{plugins:{datalabels:DLst}, scales:{x:{stacked:true}, y:{stacked:true, beginAtZero:true, ticks:{precision:0}}}}});
   /* g10 — Atividades preventivas: evolução mensal (12 meses) */
   mk('g10', {type:'line', data:{labels:lab, datasets:[
-    {label:'Visitas técnicas', data:serie.map(s=>s.vt), borderColor:C.acc, backgroundColor:C.acc, tension:.3},
+    {label:'Acomp. coord.', data:serie.map(s=>s.vt), borderColor:C.acc, backgroundColor:C.acc, tension:.3},
     {label:'Acomp. obra', data:serie.map(s=>s.acomp), borderColor:'#8a5cc8', backgroundColor:'#8a5cc8', tension:.3},
     {label:'DSS', data:serie.map(s=>s.dss), borderColor:C.ok, backgroundColor:C.ok, tension:.3},
     {label:'Pit Stops', data:serie.map(s=>s.pit), borderColor:C.ouro, backgroundColor:C.ouro, tension:.3},
@@ -2345,8 +2350,8 @@ function gerarComparativo(mA, mB){
     return `<span style="color:${bom?C.ok:C.bad};font-weight:600">${d>0?'▲':'▼'} ${Math.abs(Math.round(d*10)/10).toString().replace('.',',')}</span>`;
   };
   const rows = [
-    ['Visitas técnicas', a.vt, b.vt, delta(a.vt, b.vt)],
-    ['Acompanhamento de obra', a.acomp, b.acomp, delta(a.acomp, b.acomp)],
+    ['Acomp. obra (coord.)', a.vt, b.vt, delta(a.vt, b.vt)],
+    ['Acomp. obra (TST)', a.acomp, b.acomp, delta(a.acomp, b.acomp)],
     ['DSS', a.dss, b.dss, delta(a.dss, b.dss)],
     ['Pit Stops', a.pit, b.pit, delta(a.pit, b.pit)],
     ['Inspeções', a.insp, b.insp, delta(a.insp, b.insp)],
@@ -2388,8 +2393,8 @@ function cmpCSV(){
   const grA = a.hht>0 ? Math.round(a.dias*1e6/a.hht) : '', grB = b.hht>0 ? Math.round(b.dias*1e6/b.hht) : '';
   const rows = [
     ['Indicador', nomeMes(mA), nomeMes(mB), 'Delta'],
-    ['Visitas tecnicas', a.vt, b.vt, a.vt-b.vt],
-    ['Acompanhamento de obra', a.acomp, b.acomp, a.acomp-b.acomp],
+    ['Acomp. obra (coord.)', a.vt, b.vt, a.vt-b.vt],
+    ['Acomp. obra (TST)', a.acomp, b.acomp, a.acomp-b.acomp],
     ['DSS', a.dss, b.dss, a.dss-b.dss],
     ['Pit Stops', a.pit, b.pit, a.pit-b.pit],
     ['Inspeções', a.insp, b.insp, a.insp-b.insp],
@@ -2460,8 +2465,8 @@ function expCsvKPI(){
     ['Indicador','Valor'],
     ['Mes', nomeMes(mes)],
     ['Obras', obras.join(', ')],
-    ['Visitas tecnicas', t.vt],
-    ['Acompanhamento de obra', t.acomp],
+    ['Acomp. obra (coord.)', t.vt],
+    ['Acomp. obra (TST)', t.acomp],
     ['DSS', t.dss], ['Pit Stops', t.pit],
     ['Inspeções', t.insp], ['Acoes de urgencia', t.urg],
     ['PT', t.pt], ['APR', t.apr],
@@ -2482,7 +2487,7 @@ function expCsvKPI(){
 }
 function expCsvObras(){
   const obras = selObras(), mes = F.mes;
-  const rows = [['Obra','Visitas','Acomp','DSS','Pit Stop','Inspeções','Desvios abertos','Desvios tratados','Resolucao (%)','Quase-ac','Incid','Ac s/ afast','Ac c/ afast','PT','APR','Notif verbais','Notif escritas','Melhorias']];
+  const rows = [['Obra','Acomp. coord.','Acomp. TST','DSS','Pit Stop','Inspeções','Desvios abertos','Desvios tratados','Resolucao (%)','Quase-ac','Incid','Ac s/ afast','Ac c/ afast','PT','APR','Notif verbais','Notif escritas','Melhorias']];
   obras.forEach(o => {
     const s = statsObra(o, mes), r = pct(s.desvT,s.desvA);
     rows.push([o, s.vt, s.acomp, s.dss, s.pit, s.insp, s.desvA, s.desvT, r===null?'':r.toFixed(1), s.qa, s.inc, s.acSem, s.acCpt, s.pt, s.apr, s.nv, s.ne, s.melh]);
@@ -2492,7 +2497,7 @@ function expCsvObras(){
 function expCsv12m(){
   const obras = selObras(), mes = F.mes;
   const meses = []; for(let i=11;i>=0;i--) meses.push(addMes(mes,-i));
-  const rows = [['Mes','Visitas','Acomp','DSS','Pit Stop','Inspeções','Desvios abertos','Desvios tratados','Resolucao (%)','Quase-ac','Incid','Ac s/ afast','Ac c/ afast','PT','APR','Notif verbais','Notif escritas','Melhorias','HHT','Taxa freq','Taxa grav']];
+  const rows = [['Mes','Acomp. coord.','Acomp. TST','DSS','Pit Stop','Inspeções','Desvios abertos','Desvios tratados','Resolucao (%)','Quase-ac','Incid','Ac s/ afast','Ac c/ afast','PT','APR','Notif verbais','Notif escritas','Melhorias','HHT','Taxa freq','Taxa grav']];
   meses.forEach(m => {
     const s = statsMes(m, obras), r = pct(s.desvT,s.desvA);
     const fr = s.hht>0 ? +(s.acCpt*1e6/s.hht).toFixed(2) : '';
@@ -2721,7 +2726,7 @@ function avaliacaoHTML(a, inline){
   ${AV_CRIT.map(c => { const x = num(a[c.k]) * 10; return `<div class="avrow"><span class="avl">${esc(c.l)}</span>${bar(x)}<span class="avv">${num(a[c.k])}</span></div>`; }).join('')}
   <h2>Dados de apoio do sistema</h2>
   <div class="grid">${kpi('Resolução de desvios da obra', fmtP(res), esc(ap.obras.join(', ')) + ' em ' + esc(nomeMes(a.mes)), clsP(res))}
-    ${kpi('Visitas e inspeções da obra', ap.t.vt + ap.t.insp, ap.t.vt + ' visitas • ' + ap.t.insp + ' inspeções')}
+    ${kpi('Acomp. e inspeções da obra', ap.t.vt + ap.t.insp, ap.t.vt + ' acomp. coord. • ' + ap.t.insp + ' inspeções')}
     ${kpi('DSS e Pit Stops da obra', ap.t.dss + ap.t.pit, ap.t.dss + ' DSS • ' + ap.t.pit + ' Pit Stops')}
     ${kpi('Acidentes c/ afastamento', ap.t.acCpt + ap.t.fat, 'Na obra, no mês', ap.t.acCpt + ap.t.fat ? 'bad' : 'ok')}
     ${kpi('Desvios sob responsabilidade', ap.resp, ap.concl + ' concluídos • ' + ap.abertos + ' abertos • ' + ap.atras + ' atrasados', ap.atras ? 'bad' : '')}
@@ -5650,7 +5655,7 @@ async function inspConferir(id){
 
 
 /* v27: aba Indicadores = painel unificado (automático + manual somados) */
-const IND_COLS = [['vt','Visitas (coord.)'], ['acomp','Acomp. obra (TST)'], ['dss','DSS'], ['pit','Pit Stop'], ['acoes','Ações'], ['insp','Inspeções'], ['pt','PT'], ['apr','APR'], ['nv','Notif. verb.'], ['ne','Notif. escr.'], ['melh','Melhorias'], ['desvA','Desv. apont.'], ['desvT','Desv. trat.'], ['libExc','Liber. exceção'], ['ocorNeg','Ocorr.'], ['hht','HHT']];
+const IND_COLS = [['vt','Acomp. obra (coord.)'], ['acomp','Acomp. obra (TST)'], ['dss','DSS'], ['pit','Pit Stop'], ['acoes','Ações'], ['insp','Inspeções'], ['pt','PT'], ['apr','APR'], ['nv','Notif. verb.'], ['ne','Notif. escr.'], ['melh','Melhorias'], ['desvA','Desv. apont.'], ['desvT','Desv. trat.'], ['libExc','Liber. exceção'], ['ocorNeg','Ocorr.'], ['hht','HHT']];
 const IND_MAN_KEYS = ['hht','vt','acomp','dss','pit','acoes','insp','pt','apr','nv','ne','melh','desvA','desvT'];
 function indManualDe(obra, mes){ var m = Z(); (DB.Indicadores || []).forEach(function(i){ if(i.mes === mes && i.obra === obra) IND_MAN_KEYS.forEach(function(k){ m[k] += num(i[k]); }); }); return m; }
 function vIndicadores(){
@@ -6731,7 +6736,7 @@ function obResumo(o){
     <div class="topo-s" style="margin-bottom:14px"><h4>O que falta nesta obra (${als.length})</h4>${als.length ? `<div class="avisos">${als.map(a => `<div class="alert ${a.cls} lk-alert" data-act="obra-tab" data-t="${a.tab}">${esc(a.txt)} <span class="lk-go">abrir ›</span></div>`).join('')}</div>` : '<div class="alert good">✔ Nenhuma pendência registrada nesta obra.</div>'}</div>
     <h3>Indicadores do mês (${esc(nomeMes(mes))})</h3>
     <div class="grid" style="margin-bottom:14px">
-      ${kpi('Visitas', s.vt, 'Coordenação')} ${kpi('Acomp. obra', s.acomp, 'TST')}
+      ${kpi('Acomp. coord.', s.vt, 'Coordenação')} ${kpi('Acomp. TST', s.acomp, 'TST')}
       ${kpi('DSS', s.dss, '')} ${kpi('Pit Stop', s.pit, '')}
       ${kpi('Inspeções', s.insp, '')} ${kpi('PT', s.pt, '')} ${kpi('APR', s.apr, '')}
       ${kpi('Desvios apontados', s.desvA, s.desvT + ' tratados')}
