@@ -5869,7 +5869,9 @@ MOD.AcompContratos = {nome:'Acompanhamentos de contratos', sing:'acompanhamento'
 let CONTR_SUB = 'painel', CONTR_FILTRO_STATUS = 'todas', CONTR_FILTRO_TERC = 'todos';    // painel | acomp | empresas | terceiros
 function vContratos(){
   const obras = selObras();
-  const tabs = [['painel','Painel'],['acomp','Acompanhamentos'],['empresas','Empresas'],['terceiros','Terceiros']];
+  const isContr = EU.perfil === 'contratos';
+  const tabs = [['painel','Painel'],['acomp','Acompanhamentos'],['empresas','Empresas']].concat(isContr ? [] : [['terceiros','Terceiros']]);
+  if(isContr && CONTR_SUB === 'terceiros') CONTR_SUB = 'empresas';
   const abas = tabs.map(t => `<a data-act="contr-sub" data-s="${t[0]}" class="st-b ${CONTR_SUB===t[0]?'on':''}">${t[1]}</a>`).join('');
   let corpo = '';
   if(CONTR_SUB === 'painel') corpo = vContrPainel(obras);
@@ -5950,8 +5952,9 @@ function vContrEmpFicha(obras){
   const tercs = (DB.Terceiros||[]).filter(t => t.empresaId === e.id);
   const tercAtiv = tercs.filter(t => t.situacaoObra !== 'Desmobilizado');
   const tercInat = tercs.filter(t => t.situacaoObra === 'Desmobilizado');
-  // Docs aprovados da empresa
-  const docsEmp = (DB.DocsEmpresa||[]).filter(d => d.empresaId === e.id && /^Aprovado/.test(d.status));
+  // Docs da empresa (contratos vê todos; demais vê só aprovados)
+  const isContrFicha = EU.perfil === 'contratos';
+  const docsEmp = (DB.DocsEmpresa||[]).filter(d => d.empresaId === e.id && (isContrFicha || /^Aprovado/.test(d.status)));
 
   // Observações internas
   var notasRaw = e.notasInternas || '[]';
@@ -5977,17 +5980,21 @@ function vContrEmpFicha(obras){
     ${notas.length ? notasHtml : '<p class="cont" style="margin:0;font-size:.82rem">Nenhuma observação registrada.</p>'}
   </div>`;
 
-  // Docs aprovados
+  // Docs da empresa
   let docsHtml = '';
   if(docsEmp.length){
-    docsHtml = `<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 8px">✅ Documentação aprovada da empresa</h3>
-      <table class="crud"><thead><tr><th>Documento</th><th>Status</th><th>Validade</th><th>Data avaliação</th></tr></thead><tbody>
-      ${docsEmp.map(d => `<tr><td>${esc(d.doc)}</td><td>${chip(d.status, 'ok')}</td><td>${esc(brData(d.validade)) || '—'}</td><td>${esc(brData(d.dataAvaliacao)) || '—'}</td></tr>`).join('')}
+    docsHtml = `<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 8px">📄 Documentação da empresa</h3>
+      <table class="crud"><thead><tr><th>Documento</th><th>Status</th><th>Validade</th><th>Data avaliação</th><th></th></tr></thead><tbody>
+      ${docsEmp.map(d => `<tr><td>${esc(d.doc)}</td><td>${chip(d.status, /^Aprovado/.test(d.status) ? 'ok' : d.status === 'Reprovado' ? 'bad' : d.status === 'Vencido' ? 'bad' : 'warn')}</td><td>${esc(brData(d.validade)) || '—'}</td><td>${esc(brData(d.dataAvaliacao)) || '—'}</td><td>${d.arquivoId ? '<button class="btn ghost sm" data-act="baixar" data-id="' + esc(d.arquivoId) + '">📎 Ver arquivo</button>' : ''}</td></tr>`).join('')}
       </tbody></table></div>`;
+  } else if(isContrFicha){
+    docsHtml = '<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 8px">📄 Documentação da empresa</h3><p class="vazio">Nenhum documento cadastrado para esta empresa.</p></div>';
   }
 
-  // Terceiros
-  let tercHtml = `<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 8px">👷 Terceiros ativos (${tercAtiv.length})</h3>`;
+  // Terceiros (oculto para contratos)
+  let tercHtml = '';
+  if(!isContrFicha){
+  tercHtml = `<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 8px">👷 Terceiros ativos (${tercAtiv.length})</h3>`;
   if(tercAtiv.length){
     tercHtml += `<table class="crud"><thead><tr><th>Nome</th><th>Função</th><th>Vínculo</th><th>Mobilização</th><th>Integração</th><th>Liberação</th></tr></thead><tbody>`;
     tercAtiv.forEach(t => { tercHtml += `<tr><td><b>${esc(t.nome)}</b></td><td>${esc(t.funcao||'—')}</td><td>${esc(t.vinculo||'—')}</td><td>${esc(brData(t.dataMobilizacao)) || '—'}</td><td>${esc(t.integracao||'—')}</td><td>${chip(t.status||'—', t.status==='Liberado'?'ok':t.status==='Aguardando liberação'?'warn':'')}</td></tr>`; });
@@ -6001,15 +6008,16 @@ function vContrEmpFicha(obras){
       ${tercInat.map(t => `<tr style="opacity:.6"><td>${esc(t.nome)}</td><td>${esc(t.funcao||'—')}</td><td>${esc(brData(t.dataMobilizacao)) || '—'}</td><td>${esc(brData(t.dataDesmobilizacao)) || '—'}</td></tr>`).join('')}
       </tbody></table></div></details>`;
   }
+  } // fim if(!isContrFicha)
 
   return `<a class="back" data-act="contr-emp-voltar" style="cursor:pointer">← Voltar para lista</a>
   <h2 style="margin-top:4px;font-size:1.3rem">${esc(e.nome)}</h2>
   <p class="cont" style="margin:0 0 12px">${esc(e.obra)} · ${chip(e.status, e.status==='Ativa'?'ok':'')}${e.cnpj ? ' · CNPJ ' + esc(e.cnpj) : ''}${e.escopo ? ' · ' + esc(e.escopo) : ''}</p>
   <div class="grid" style="margin-bottom:16px">
-    ${kpi('Terceiros ativos', tercAtiv.length, tercInat.length + ' desmobilizado(s)', 'info')}
+    ${isContrFicha ? '' : kpi('Terceiros ativos', tercAtiv.length, tercInat.length + ' desmobilizado(s)', 'info')}
     ${kpi('Mobilização', esc(brData(e.mobilizacao)) || '—', e.desmobilizacao ? 'Desmob. em ' + esc(brData(e.desmobilizacao)) : '')}
     ${kpi('Contrato', esc(e.contratoNum) || '—', (brData(e.contratoInicio)||'') + ' a ' + (brData(e.contratoFim)||''), 'info')}
-    ${kpi('Docs aprovados', docsEmp.length, '', docsEmp.length ? 'ok' : '')}
+    ${kpi('Documentos', docsEmp.length, '', docsEmp.length ? 'ok' : '')}
   </div>
   ${cadHtml}
   ${docsHtml}
