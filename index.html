@@ -865,7 +865,7 @@ const MOD = {
   },
   TiposAchado: {
     nome:'Tipos de achado da vistoria', sing:'tipo', soAdmin:1,
-    nota:'Lista usada ao lançar uma vistoria de campo. Se estiver vazia, valem: Desvio, 5S, Condição insegura, Ato inseguro, Boa prática e Quase-acidente. <b>Desvio</b> e <b>5S</b> sempre existem. Tipos desativados não aparecem para novos lançamentos.',
+    nota:'Lista usada ao lançar uma vistoria de campo. Se estiver vazia, valem: Desvio, Condição insegura, Ato inseguro, Boa prática e Quase-acidente. <b>Desvio</b> sempre existe. Tipos desativados não aparecem para novos lançamentos. 5S agora é lançado exclusivamente pela avaliação mensal (Auditorias 5S).',
     campos:[{k:'nome',l:'Nome do tipo',t:'text',req:1},{k:'ativo',l:'Ativo?',t:'select',opts:['Sim','Não'],req:1}],
     cols:['nome','ativo'], ordem:(a,b) => a.nome.localeCompare(b.nome), padrao:() => ({ativo:'Sim'})
   },
@@ -2534,7 +2534,7 @@ function v5s(){
     ${kpi('Nota média geral', fmtP(geral), 'Média das avaliações', geral===null?'':clsP(geral))}
     ${kpi('Melhor obra', melhor ? fmtP(melhor[1]) : '—', melhor ? esc(melhor[0]) : '', melhor ? clsP(melhor[1]) : '')}
     ${kpi('Obra que precisa de atenção', pior ? fmtP(pior[1]) : '—', pior ? esc(pior[0]) : '', pior ? clsP(pior[1]) : '')}
-  </div>${tabAnalise(L.slice().sort((a,b) => b.data.localeCompare(a.data)), ['Mês','Obra','1S','2S','3S','4S','5S','Nota','Auditor'], a => [a.data.length<=7 ? esc(nomeMes(a.data)) : brData(a.data), esc(a.obra), a.seiri, a.seiton, a.seiso, a.seiketsu, a.shitsuke, chip(fmtP(nota5s(a)), clsP(nota5s(a))), esc(a.auditor)])}`;
+  </div>${tabAnalise(L.slice().sort((a,b) => b.data.localeCompare(a.data)), ['Mês','Obra','1S','2S','3S','4S','5S','Nota','Auditor'], a => [a.data.length<=7 ? esc(nomeMes(a.data)) : brData(a.data), esc(a.obra), a.seiri, a.seiton, a.seiso, a.seiketsu, a.shitsuke, chip(fmtP(nota5s(a)), clsP(nota5s(a))), esc(a.auditor)])}<h2>Lançar avaliação mensal</h2>` + vCrud('Auditorias5S');
 }
 function vDesv(){
   const L = desvios().filter(x => (!DVF.obra || x.obra === DVF.obra) && (!DVF.mes || String(x.data).slice(0,7) === DVF.mes));
@@ -3728,7 +3728,7 @@ async function salvarLanc(f){
     empqEx.forEach(e => ops.push({del:e}));
     paNovas.forEach(n => ops.push({paRow:n}));
     // Registro automático de presença: TST gera "Acompanhamento de obra"; coordenador/gestor gera "Visita técnica".
-    const visTipo = (EU.cargo === 'TST') ? 'Acompanhamento de obra' : 'Visita técnica';
+    const visTipo = (EU.perfil === 'editor' || EU.cargo === 'TST') ? 'Acompanhamento de obra' : 'Visita técnica';
     const temConteudo = ops.some(o => (o.linha || o.paRow) && !o.del);
     const ev = ex[visTipo], evOutro = ex[visTipo === 'Visita técnica' ? 'Acompanhamento de obra' : 'Visita técnica'];
     if(temConteudo){ if(!ev || Number(ev.qtd) !== 1) ops.push({linha:{id:ev && ev.id, data, obra, tipo:visTipo, qtd:'1'}}); }
@@ -3774,8 +3774,8 @@ async function salvarLanc(f){
   }catch(err){ toast(err.message, true); btn.disabled = false; btn.textContent = 'Salvar lançamento'; }
 }
 /* ---------- Lançamentos gerais: histórico único de tudo o que foi lançado ---------- */
-const CAT_VIS = ['Desvio','Condição insegura','Ato inseguro','Quase-acidente','5S','Ver e agir','Boa prática','Lançamento livre'];
-const catCor = t => ({'Ação de urgência resolvida':'#c47f00','Ponto a solucionar':'#a23b72','5S':'#2d8a6e','Ver e agir':'#2f6fb3','Boa prática':'#4c9a3a','Lançamento livre':'#7a5ca8','Ocorrência':'#b3261e','Reunião':'#8a7a2f'})[t] || (CAT_VIS.indexOf(t) >= 0 ? '#c0562b' : '#5b6b7a');
+const CAT_VIS = ['Desvio','Condição insegura','Ato inseguro','Quase-acidente','Ver e agir','Boa prática','Lançamento livre'];
+const catCor = t => ({'Ação de urgência resolvida':'#c47f00','Ponto a solucionar':'#a23b72','Ver e agir':'#2f6fb3','Boa prática':'#4c9a3a','Lançamento livre':'#7a5ca8','Ocorrência':'#b3261e','Reunião':'#8a7a2f'})[t] || (CAT_VIS.indexOf(t) >= 0 ? '#c0562b' : '#5b6b7a');
 const catDe = t => CAT_VIS.indexOf(t) >= 0 ? 'Vistoria' : t === 'Ocorrência' ? 'Ocorrência' : t === 'Reunião' ? 'Reunião' : 'Diário';
 function lancLinhas(){
   const adm = EU.perfil === 'admin', vTudo = adm || EU.cargo === 'Gerente' || EU.cargo === 'Gestor' || obrasPerm() !== null, me = meusEmail(), R = [];   // quem é restrito a obras já recebe só os dados das obras dele → vê tudo daquelas obras
@@ -3825,7 +3825,7 @@ function vLanc(){
     <td><span class="chip" style="background:${catCor(x.t)}">${esc(x.t)}</span></td><td class="txt"><div style="white-space:pre-wrap;max-width:520px">${esc(String(x.r).slice(0, 400))}</div></td><td>${esc(x.p)}</td><td>${chipK(x)}${x.pr ? '<br><small>prazo ' + esc(brData(x.pr)) + '</small>' : ''}</td><td>${acao(x)}</td></tr>`).join('');
   const optG = (rot, arr) => `<optgroup label="${rot}">${arr.map(t => `<option ${LF.tipo === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</optgroup>`;
   return `<h2 style="margin:0 0 4px">Lançamentos gerais</h2>
-    <div class="nota">Tudo o que foi lançado, num só lugar: <b>vistorias</b> (desvio, 5S, ver e agir…), <b>lançamentos diários</b> (jornada, relato do dia, DSS, Pit Stop…), <b>ocorrências</b> e <b>reuniões</b>. Escolha o que quer ver, filtre por mês, dia e obra e clique na linha para abrir, editar ou resolver.${adm ? '' : ' Você vê' + ((EU.cargo === 'Gerente' || EU.cargo === 'Gestor' || obrasPerm() !== null) ? ' tudo das suas obras' : ' os seus lançamentos') + '.'}</div>
+    <div class="nota">Tudo o que foi lançado, num só lugar: <b>vistorias</b> (desvio, ver e agir…), <b>lançamentos diários</b> (jornada, relato do dia, DSS, Pit Stop…), <b>ocorrências</b> e <b>reuniões</b>. Escolha o que quer ver, filtre por mês, dia e obra e clique na linha para abrir, editar ou resolver.${adm ? '' : ' Você vê' + ((EU.cargo === 'Gerente' || EU.cargo === 'Gestor' || obrasPerm() !== null) ? ' tudo das suas obras' : ' os seus lançamentos') + '.'}</div>
     <div class="toolbar">${pode ? '<button class="btn" data-act="lanc-novo">+ Lançar o dia</button><button class="btn" data-act="insp-nova">+ Nova vistoria</button><button class="btn ghost" data-act="reg-det">+ Registro detalhado (DSS, Pit Stop, notificação, melhoria…)</button>' : ''}<button class="btn ghost" data-act="insp-geral">Relatório geral (feitos e pendentes)</button></div>
     <div class="toolbar">
       <label>Mês<select data-lg="mes">${ms.map(x => `<option value="${x}" ${x === mes ? 'selected' : ''}>${esc(nomeMes(x))}</option>`).join('')}</select></label>
@@ -3899,13 +3899,13 @@ const MES_TEMAS = {
 };
 
 /* ---------- vistoria de campo (único lançamento: desvio, 5S, boa prática…) ---------- */
-const TIPOS_PAD = ['Desvio','5S','Condição insegura','Ato inseguro','Boa prática','Quase-acidente','Ver e agir','Lançamento livre'];
+const TIPOS_PAD = ['Desvio','Condição insegura','Ato inseguro','Boa prática','Quase-acidente','Ver e agir','Lançamento livre'];
 // item sem ação = nada a regularizar (boa prática; 5S ou lançamento livre sem pendência)
 const semAcaoItem = x => { const t = tipoDe(x); return t === 'Boa prática' || ((t === '5S' || t === 'Lançamento livre') && x.requerAcao !== 'Sim'); };
 const fotosDe = x => [x.fotoAntes].concat(String(x.fotosExtra || '').split(';')).filter(Boolean);
 function tiposAchado(){
   const l = (DB.TiposAchado || []).filter(t => t.ativo !== 'Não').map(t => t.nome), r = l.length ? l : TIPOS_PAD.slice();
-  if(r.indexOf('Desvio') < 0) r.unshift('Desvio'); if(r.indexOf('5S') < 0) r.push('5S'); if(r.indexOf('Ver e agir') < 0) r.push('Ver e agir'); if(r.indexOf('Lançamento livre') < 0) r.push('Lançamento livre'); return r;
+  if(r.indexOf('Desvio') < 0) r.unshift('Desvio'); if(r.indexOf('Ver e agir') < 0) r.push('Ver e agir'); if(r.indexOf('Lançamento livre') < 0) r.push('Lançamento livre'); return r;
 }
 const tipoDe = x => x.tipo || 'Desvio';
 let _dk = null, _dv = [], _ak = null, _ak2 = null, _av = [];
@@ -3915,11 +3915,9 @@ function desvios(){   // visão no formato antigo (5W2H) para os indicadores exi
   return _dv;
 }
 function aud5s(){
-  if(_ak !== DB.InspCampo || _ak2 !== DB.Auditorias5S){
-    _ak = DB.InspCampo; _ak2 = DB.Auditorias5S;
-    const fromInsp = (DB.InspCampo || []).filter(x => tipoDe(x) === '5S').map(x => ({lote:x.lote, id:x.id, data:x.data, obra:x.obra, area:x.area || x.local, seiri:x.seiri, seiton:x.seiton, seiso:x.seiso, seiketsu:x.seiketsu, shitsuke:x.shitsuke, auditor:x.inspetor, origem:x.origem}));
-    const fromHub = (DB.Auditorias5S || []).map(x => ({lote:x.lote, id:x.id, data:x.mes || x.data, obra:x.obra, area:'', seiri:x.seiri, seiton:x.seiton, seiso:x.seiso, seiketsu:x.seiketsu, shitsuke:x.shitsuke, auditor:x.auditor, origem:'Auditorias5S'}));
-    _av = fromInsp.concat(fromHub);
+  if(_ak2 !== DB.Auditorias5S){
+    _ak2 = DB.Auditorias5S;
+    _av = (DB.Auditorias5S || []).map(x => ({lote:x.lote, id:x.id, data:x.mes || x.data, obra:x.obra, area:'', seiri:x.seiri, seiton:x.seiton, seiso:x.seiso, seiketsu:x.seiketsu, shitsuke:x.shitsuke, auditor:x.auditor, origem:'Auditorias5S'}));
   }
   return _av;
 }
@@ -3937,7 +3935,7 @@ function resInd(its){
 function migPendente(){
   if(EU.perfil !== 'admin') return 0;
   const ids = new Set((DB.InspCampo || []).map(x => x.id));
-  return (DB.Desvios || []).filter(d => !ids.has('mg-d' + d.id)).length + (DB.Auditorias5S || []).filter(a => !ids.has('mg-s' + a.id)).length;
+  return (DB.Desvios || []).filter(d => !ids.has('mg-d' + d.id)).length;
 }
 /* ---------- inspeção de campo ---------- */
 const RISCOS = ['Baixo','Médio','Alto','Crítico'], RISCO_DIAS = {'Baixo':15,'Médio':7,'Alto':3,'Crítico':1};
@@ -4047,7 +4045,7 @@ function inspAbaInd(){
   const nBP = todos.filter(x => tipoDe(x) === 'Boa prática' && String(x.data).slice(0, 7) === mI).length;
   return `<div class="toolbar"><label>Mês dos indicadores<select data-g="mes">${mesesDados().reverse().map(m => `<option value="${m}" ${m === mI ? 'selected' : ''}>${nomeMes(m)}</option>`).join('')}</select></label>
       <label>Obra<select data-ig="obra"><option value="">Todas</option>${obrasNomes().map(o => `<option ${IF.obra === o ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label></div>
-    <div class="nota">Números de <b>${esc(nomeMes(mI))}</b>${IF.obra ? ' — obra ' + esc(IF.obra) : ' — todas as obras'}, contados pela <b>data do lançamento</b>. Mude o mês acima para ver outro período. Boa prática e 5S/lançamento livre sem ação não entram nos indicadores de prazo (aparecem em “Boas práticas” e na nota 5S).</div>
+    <div class=”nota”>Números de <b>${esc(nomeMes(mI))}</b>${IF.obra ? ' — obra ' + esc(IF.obra) : ' — todas as obras'}, contados pela <b>data do lançamento</b>. Mude o mês acima para ver outro período. Boa prática e lançamento livre sem ação não entram nos indicadores de prazo. A nota 5S vem da avaliação mensal (aba Auditorias 5S).</div>
     <h2>Indicadores de ${esc(nomeMes(mI))}</h2><div class="grid" style="margin-bottom:14px">${kpi('Achados lançados', R.tot, 'desvios, condições, quase-acidentes…')}${kpi('Resolvidos no prazo', R.noPrazo, R.pct === null ? '' : fmtP(R.pct) + ' dos resolvidos', R.noPrazo ? 'ok' : '')}${kpi('Resolvidos fora do prazo', R.fora, '', R.fora ? 'warn' : '')}${kpi('Abertos no prazo', R.aberto)}${kpi('Vencidos sem solução', R.vencido, '', R.vencido ? 'bad' : 'ok')}${kpi('Nota média 5S', s5m.n ? fmtP(s5m.media) : '—', s5m.n + ' avaliação(ões)', s5m.n ? clsP(s5m.media) : '')}${kpi('Boas práticas', nBP)}</div>
     ${porTipo.length ? `<div class="card"><table class="crud"><thead><tr><th>Tipo</th><th>Lançados</th><th>No prazo</th><th>Fora do prazo</th><th>Abertos</th><th>Vencidos</th><th>% no prazo</th></tr></thead><tbody>${porTipo.map(([t, r]) => `<tr><td>${esc(t)}</td><td>${r.tot}</td><td>${r.noPrazo}</td><td>${r.fora}</td><td>${r.aberto}</td><td>${r.vencido ? chip(r.vencido, 'bad') : 0}</td><td>${r.pct === null ? '—' : fmtP(r.pct)}</td></tr>`).join('')}</tbody></table></div>` : '<p class="vazio">Nenhum achado lançado neste mês/obra.</p>'}`;
 }
@@ -4060,14 +4058,14 @@ function vInsp(){
   const conc = acao.filter(x => x.status === 'Concluída' && String(x.dataSolucao).slice(0, 7) === mes);
   if(IV === 'itens' && PTLINKS === null) carregarPontoLinks();
   const migN = migPendente();
-  const alerta = migN ? `<div class="alert warn">Há <b>${migN}</b> registro(s) antigos de Desvios/5S fora da vistoria única. <button class="btn sm" data-act="insp-migrar">Trazer histórico agora</button></div>` : '';
+  const alerta = migN ? `<div class="alert warn">Há <b>${migN}</b> registro(s) antigos de Desvios fora da vistoria única. <button class="btn sm" data-act="insp-migrar">Trazer histórico agora</button></div>` : '';
   const tab = (k, t) => `<button class="btn ${IV === k ? '' : 'ghost'}" data-act="iv" data-s="${k}">${t}</button>`;
   const tabs = `<div class="toolbar">${tab('itens', 'Itens e desvios')}${tab('vist', 'Vistorias e relatórios')}${tab('ind', 'Indicadores do mês')}</div>`;
   let corpo;
   if(IV === 'vist') corpo = inspAbaVist();
   else if(IV === 'ind') corpo = inspAbaInd();
   else corpo = `<div class="grid" style="margin-bottom:14px">${kpi('Em aberto', ab.length, 'aguardando solução', ab.length ? 'warn' : 'ok')}${kpi('Em andamento', emA.length, emA.length ? 'já sendo resolvidos' : 'nenhum', emA.length ? 'warn' : '')}${kpi('A conferir', aConf.length, aConf.length ? 'solução enviada pelo link' : 'nenhuma', aConf.length ? 'info' : '')}${kpi('Com prazo vencido', venc.length, venc.length ? 'cobrar solução' : 'nenhum atrasado', venc.length ? 'bad' : 'ok')}${kpi('Resolvidos no mês', conc.length, nomeMes(mes))}</div>` + inspAbaItens();
-  return alerta + `<div class="nota">Lance tudo o que encontrar numa vistoria só (desvio, 5S, condição insegura, boa prática…), com foto, responsável e prazo. Em <b>Itens e desvios</b> você busca, acompanha e resolve cada item; em <b>Vistorias e relatórios</b> gera o PDF e envia ao gestor; em <b>Indicadores do mês</b> vê os números. Ao abrir um item, as fotos de <b>antes e depois</b> e a solução aparecem juntas.</div>${tabs}${corpo}`;
+  return alerta + `<div class="nota">Lance tudo o que encontrar numa vistoria só (desvio, condição insegura, boa prática…), com foto, responsável e prazo. Em <b>Itens e desvios</b> você busca, acompanha e resolve cada item; em <b>Vistorias e relatórios</b> gera o PDF e envia ao gestor; em <b>Indicadores do mês</b> vê os números. Ao abrir um item, as fotos de <b>antes e depois</b> e a solução aparecem juntas. 5S é lançado separadamente na aba <b>Avaliação mensal 5S</b>.</div>${tabs}${corpo}`;
 }
 function inspItemHTML(i){
   return `<div class="lrow ip" data-i="${i}"><div class="lt"><b>Item <span class="ipn"></span></b><label style="margin-left:10px"><select name="tipo" data-itp="${i}">${tiposAchado().map(t => `<option>${esc(t)}</option>`).join('')}</select></label><button type="button" class="btn ghost sm" data-act="insp-rem" data-i="${i}" style="margin-left:auto">Remover</button></div>
@@ -4843,7 +4841,7 @@ async function backupAgora(btn){
 const NAVS = [['dash','Visão geral'],['acoes','Central de ações'],['ind','Indicadores'],['lanc','Lançamentos gerais'],['obras','Obras'],['contr','Contratos'],['docm','Documentação mensal'],['gest','Gestão e registros'],['tst','Avaliação TST'],['minha','Minha avaliação'],['ia','IA externa (dúvidas)'],['adm','Administração']];
 // grupo único "Gestão e registros" com sub-abas (antes eram abas soltas no menu)
 const HUBS = {
-  gest:[['rot','Rotina diária'],['reu','Reuniões e atas'],['adv','Advertências'],['s5','5S (análise)'],['desv','Desvios (análise)'],['bibdoc','Biblioteca'],['norm','Normas e legislação'],['prog','PGR / PCMSO por obra'],['ger','Gestão SST'],['camp','Campanhas'],['ocor','Ocorrências'],['pir','Pirâmide de Bird']]
+  gest:[['rot','Rotina diária'],['reu','Reuniões e atas'],['adv','Advertências'],['s5','5S mensal'],['desv','Desvios (análise)'],['bibdoc','Biblioteca'],['norm','Normas e legislação'],['prog','PGR / PCMSO por obra'],['ger','Gestão SST'],['camp','Campanhas'],['ocor','Ocorrências'],['pir','Pirâmide de Bird']]
 };
 const HUB_ADMIN = {ger:1, camp:1};   // sub-abas só do administrador
 let SUBV = {gest:'rot'};
@@ -5532,6 +5530,7 @@ async function acao23(a, el){
     case 'pt-revogar': { if(!confirm('Cancelar o link deste ponto? Quem tiver o link não consegue mais enviar.')) return true; await api('pontoRevogar', {itemId:d.id}); if(PTLINKS) delete PTLINKS[d.id]; fechar(); toast('Link cancelado'); return true; }
     case 'insp-conf': await inspConferir(d.id); return true;
     case 'reg-det': regDetModal(d.o); return true;
+    case 'ind-editar': indEditarModal(d.o, d.m); return true;
     case 'insp-reinc-undo': { const x = (DB.InspCampo || []).find(y => y.id === d.id); if(!x || !(Number(x.reincN) > 0)) return true;
       if(!confirm('Remover a última marcação de reincidência deste item? (não muda a situação, só o contador)')) return true;
       const n = Number(x.reincN) - 1, partes = String(x.reincLog || '').split(' | '); partes.pop(); const log = partes.join(' | ');
@@ -5621,21 +5620,60 @@ async function inspConferir(id){
 }
 
 
-/* v27: aba Indicadores = números automáticos (vistorias/atividades/ocorrências) + ajustes manuais */
+/* v27: aba Indicadores = painel unificado (automático + manual somados) */
+const IND_COLS = [['vt','Visitas (coord.)'], ['acomp','Acomp. obra (TST)'], ['dss','DSS'], ['pit','Pit Stop'], ['acoes','Ações'], ['insp','Inspeções'], ['pt','PT'], ['apr','APR'], ['nv','Notif. verb.'], ['ne','Notif. escr.'], ['melh','Melhorias'], ['desvA','Desv. apont.'], ['desvT','Desv. trat.'], ['libExc','Liber. exceção'], ['ocorNeg','Ocorr.'], ['hht','HHT']];
+const IND_MAN_KEYS = ['hht','vt','acomp','dss','pit','acoes','insp','pt','apr','nv','ne','melh','desvA','desvT'];
+function indManualDe(obra, mes){ var m = Z(); (DB.Indicadores || []).forEach(function(i){ if(i.mes === mes && i.obra === obra) IND_MAN_KEYS.forEach(function(k){ m[k] += num(i[k]); }); }); return m; }
 function vIndicadores(){
-  const mes = F.mes || hojeISO().slice(0, 7), lista = F.obra ? [F.obra] : obrasNomes();
-  const MAN_KEYS = ['hht','vt','acomp','dss','pit','acoes','insp','pt','apr','nv','ne','melh','desvA','desvT'];
-  const manualDe = o => { const m = Z(); (DB.Indicadores || []).forEach(i => { if(i.mes === mes && i.obra === o) MAN_KEYS.forEach(k => { m[k] += num(i[k]); }); }); return m; };
-  const cols2 = [['vt','Visitas (coord.)'], ['acomp','Acomp. obra (TST)'], ['dss','DSS'], ['pit','Pit Stop'], ['acoes','Ações'], ['insp','Inspeções'], ['pt','PT'], ['apr','APR'], ['nv','Notif. verb.'], ['ne','Notif. escr.'], ['melh','Melhorias'], ['desvA','Desv. apont.'], ['desvT','Desv. trat.'], ['libExc','Liber. exceção'], ['ocorNeg','Ocorr. neg.'], ['docsR','Docs receb.'], ['hht','HHT']];
-  const cel = (tot, man) => { const auto = tot - man; return `<td title="automático ${auto}${man ? ' + manual ' + man : ''}">${tot}${man ? `<br><small class="cont">auto ${auto} + man ${man}</small>` : ''}</td>`; };
-  const linhas = lista.map(o => { const s = statsObra(o, mes), m = manualDe(o); return `<tr><td><b>${esc(o)}</b></td>${cols2.map(([k]) => cel(s[k], m[k])).join('')}</tr>`; }).join('');
-  const tot = statsMes(mes, lista), totM = lista.reduce((a, o) => { const m = manualDe(o); Object.keys(m).forEach(k => a[k] = (a[k] || 0) + m[k]); return a; }, {});
-  return `<div class="nota">Estes números são <b>contados automaticamente</b> a partir do <b>Lançamento do dia</b>, das <b>Vistorias</b>, de <b>Ocorrências</b> e dos <b>Desvios 5W2H</b>. Se precisar complementar (meses anteriores ao sistema, dados de outra unidade), use <b>"+ Novo indicador manual"</b> na tabela de baixo — os valores manuais <b>somam</b> ao automático.</div>
-  <div class="toolbar"><label>Mês<select data-g="mes">${mesesDados().reverse().map(x => `<option value="${x}" ${x === mes ? 'selected' : ''}>${nomeMes(x)}</option>`).join('')}</select></label><label>Obra<select data-g="obra"><option value="">Todas</option>${obrasNomes().map(o => `<option ${o === F.obra ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label></div>
-  <h2>Números de ${esc(nomeMes(mes))} por obra (automático)</h2>
-  <div class="card" style="overflow-x:auto">${lista.length ? `<table class="crud"><thead><tr><th>Obra</th>${cols2.map(c => `<th>${c[1]}</th>`).join('')}</tr></thead><tbody>${linhas}${lista.length > 1 ? `<tr style="font-weight:700;border-top:2px solid var(--line)"><td>Total</td>${cols2.map(([k]) => cel(tot[k], totM[k] || 0)).join('')}</tr>` : ''}</tbody></table>` : '<p class="vazio">Cadastre obras em Administração.</p>'}</div>
-  <h2>Lançamento manual de indicadores</h2><p class=”cont” style=”margin-top:0”>Use para informar <b>HHT</b> ou complementar qualquer indicador com números que não entraram pelo lançamento do dia (meses passados, dados externos). Os valores aqui <b>somam</b> ao automático — preencha só o que faltou.</p>${vCrud('Indicadores')}
-  <h2>Atividades extras (gestão / coordenação)</h2><p class=”cont” style=”margin-top:0”>Registre atividades fora da rotina de obras: audiências, reuniões com clientes, treinamentos externos, vistorias de órgãos, pareceres técnicos, documentos elaborados, etc. Esses números aparecem no gráfico de evolução mensal na <b>Visão Geral</b>.</p>${vCrud('AtivExtras')}`;
+  var mes = F.mes || hojeISO().slice(0, 7), lista = F.obra ? [F.obra] : obrasNomes();
+  var pode = EU.perfil === 'admin' || EU.perfil === 'editor';
+  var linhas = lista.map(function(o){ var s = statsObra(o, mes), m = indManualDe(o, mes); return '<tr><td><b>' + esc(o) + '</b></td>' + IND_COLS.map(function(c){ return '<td>' + s[c[0]] + '</td>'; }).join('') + (pode ? '<td><button class=”btn ghost sm” data-act=”ind-editar” data-o=”' + esc(o) + '” data-m=”' + esc(mes) + '”>Editar</button></td>' : '<td></td>') + '</tr>'; }).join('');
+  var tot = statsMes(mes, lista);
+  return '<div class=”nota”>Indicadores consolidados: <b>automático</b> (lançamentos do dia, vistorias, ocorrências, desvios) <b>+ ajustes manuais</b>. Clique em <b>Editar</b> para ajustar os números de qualquer obra — os valores que você informar <b>substituem o ajuste manual</b> anterior e somam ao automático.</div>'
+  + '<div class=”toolbar”><label>Mês<select data-g=”mes”>' + mesesDados().reverse().map(function(x){ return '<option value=”' + x + '”' + (x === mes ? ' selected' : '') + '>' + nomeMes(x) + '</option>'; }).join('') + '</select></label><label>Obra<select data-g=”obra”><option value=””>Todas</option>' + obrasNomes().map(function(o){ return '<option' + (o === F.obra ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label></div>'
+  + '<h2>Números de ' + esc(nomeMes(mes)) + ' por obra</h2>'
+  + '<div class=”card” style=”overflow-x:auto”>' + (lista.length ? '<table class=”crud”><thead><tr><th>Obra</th>' + IND_COLS.map(function(c){ return '<th>' + c[1] + '</th>'; }).join('') + '<th></th></tr></thead><tbody>' + linhas + (lista.length > 1 ? '<tr style=”font-weight:700;border-top:2px solid var(--line)”><td>Total</td>' + IND_COLS.map(function(c){ return '<td>' + tot[c[0]] + '</td>'; }).join('') + '<td></td></tr>' : '') + '</tbody></table>' : '<p class=”vazio”>Cadastre obras em Administração.</p>') + '</div>'
+  + '<h2>Atividades extras (gestão / coordenação)</h2><p class=”cont” style=”margin-top:0”>Registre atividades fora da rotina de obras: audiências, reuniões com clientes, treinamentos externos, vistorias de órgãos, pareceres técnicos, documentos elaborados, etc.</p>' + vCrud('AtivExtras');
+}
+/* Modal para editar indicadores de uma obra/mês — abre com totais (auto+manual), salva só o ajuste manual */
+function indEditarModal(obra, mes){
+  var s = statsObra(obra, mes), m = indManualDe(obra, mes);
+  var campos = IND_MAN_KEYS.map(function(k){
+    var col = IND_COLS.find(function(c){ return c[0] === k; });
+    var label = col ? col[1] : k;
+    var auto = s[k] - m[k];
+    var total = s[k];
+    return '<label style=”display:flex;flex-direction:column;gap:2px”><span>' + esc(label) + ' <small class=”cont”>(auto: ' + auto + ')</small></span><input type=”number” name=”ind_' + k + '” value=”' + total + '” min=”0” data-auto=”' + auto + '” style=”width:100%”></label>';
+  });
+  var existente = (DB.Indicadores || []).find(function(i){ return i.mes === mes && i.obra === obra; });
+  $('#modal').innerHTML = '<div class=”box wide-box”><h3>Editar indicadores — ' + esc(obra) + ' — ' + esc(nomeMes(mes)) + '</h3>'
+    + '<p class=”cont” style=”margin:0 0 12px”>Os valores abaixo já incluem o automático. Ajuste o número final desejado — a diferença será salva como complemento manual.</p>'
+    + '<form id=”ind-edit-form”><div class=”fgrid”>' + campos.join('') + '</div>'
+    + '<div class=”acts”><button type=”button” class=”btn ghost” data-act=”fechar”>Cancelar</button><button class=”btn” type=”submit”>Salvar</button></div></form></div>';
+  $('#modal').classList.remove('hidden');
+  $('#ind-edit-form').dataset.obra = obra;
+  $('#ind-edit-form').dataset.mes = mes;
+  if(existente) $('#ind-edit-form').dataset.existId = existente.id;
+}
+async function indEditarSalvar(f){
+  var obra = f.dataset.obra, mes = f.dataset.mes, existId = f.dataset.existId || '';
+  var linha = {mes:mes, obra:obra};
+  if(existId) linha.id = existId;
+  var temAlgo = false;
+  IND_MAN_KEYS.forEach(function(k){
+    var inp = f.elements['ind_' + k];
+    var total = Number(inp.value) || 0;
+    var auto = Number(inp.dataset.auto) || 0;
+    var manual = Math.max(0, total - auto);
+    if(manual > 0) temAlgo = true;
+    linha[k] = String(manual);
+  });
+  var btn = f.querySelector('button[type=submit]'); btn.disabled = true; btn.textContent = 'Salvando…';
+  try{
+    if(!temAlgo && existId){ await api('excluir', {aba:'Indicadores', id:existId}); }
+    else if(temAlgo){ await api('salvar', {aba:'Indicadores', linha:linha}); }
+    _SC = {}; await recarregarLeve(); fechar(); render(); toast('Indicadores de ' + obra + ' atualizados');
+  }catch(e){ toast(e.message, true); btn.disabled = false; btn.textContent = 'Salvar'; }
 }
 
 
@@ -6601,7 +6639,7 @@ function vObraFicha(o){
   let tab = OBV.tab; if(!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
   const pode = EU.perfil !== 'leitor';
   return `<div class="toolbar" style="align-items:center"><button class="btn ghost" data-act="obra-voltar">◀ Obras</button><h2 style="margin:0">${corp ? '🏢 Corporativo / Geral' : esc(o)}</h2></div>
-    ${!corp && pode ? `<div class="toolbar"><button class="btn" data-act="insp-nova" data-o="${esc(o)}">+ Nova vistoria</button><button class="btn" data-act="lanc-novo" data-o="${esc(o)}">+ Lançar o dia</button><button class="btn ghost" data-act="reg-det" data-o="${esc(o)}">+ Registro detalhado</button><button class="btn ghost" data-act="novo" data-aba="Ocorrencias" data-obra-pre="${esc(o)}">+ Ocorrência</button></div>` : ''}
+    ${!corp && pode ? `<div class="toolbar"><button class="btn" data-act="insp-nova" data-o="${esc(o)}">+ Nova vistoria</button><button class="btn" data-act="lanc-novo" data-o="${esc(o)}">+ Lançar o dia</button><button class="btn ghost" data-act="novo" data-aba="Ocorrencias" data-obra-pre="${esc(o)}">+ Ocorrência</button></div>` : ''}
     ${tabs.length > 1 ? `<div class="toolbar">${tabs.map(([k, n]) => `<button class="btn sm ${tab === k ? '' : 'ghost'}" data-act="obra-tab" data-t="${k}">${esc(n)}</button>`).join('')}</div>` : ''}
     <div id="obra-cont">${(C[tab] || obResumo)(o)}</div>`;
 }
@@ -8018,6 +8056,7 @@ document.addEventListener('submit', e => {
   else if(f.id === 'inspg') inspGeralGerar(f);
   else if(f.id === 'cd-f') confSalvar(f);
   else if(f.id === 'gen-f') gerarDoc(f);
+  else if(f.id === 'ind-edit-form') indEditarSalvar(f);
   else if(f.id === 'tratf') salvarTratativa(f);
 });
 function setF(t){
