@@ -596,7 +596,7 @@ const minhasAbas = () => {
 function navPode(k){
   if(k === 'lanc' || k === 'ind') return false;                          // v63: agora sub-abas da Central de ações (não aparecem no menu)
   const p = EU.perfil, ma = minhasAbas();
-  if(k === 'acoes') return p !== 'administrativo' && p !== 'docmensal';   // Central de ações: todos menos administrativo e docmensal
+  if(k === 'acoes') return p !== 'administrativo' && p !== 'docmensal' && p !== 'contratos';   // Central de ações: todos menos administrativo, docmensal e contratos
   if(ma && p !== 'gerencia' && p !== 'administrativo' && p !== 'contratos' && p !== 'docmensal'){
     if(k === 'adm' || k === 'tst') return false;                        // usuários, obras, backup e avaliação dos TST: só coordenação
     if(k === 'minha') return !!EU.funcId;
@@ -2876,7 +2876,8 @@ MOD.Empresas = {
     {k:'contratoNum',l:'Nº do contrato',t:'text'}, {k:'contratoInicio',l:'Início do contrato',t:'date'}, {k:'contratoFim',l:'Fim do contrato',t:'date'},
     {k:'aditivo',l:'Aditivo de contrato?',t:'select',opts:['Não','Sim'],soPerf:['contratos','admin']}, {k:'aditivoData',l:'Data do aditivo',t:'date',soPerf:['contratos','admin']}, {k:'aditivoObs',l:'Detalhes do aditivo',t:'textarea',soPerf:['contratos','admin']},
     {k:'contratoEncerrado',l:'Contrato encerrado antecipadamente?',t:'select',opts:['Não','Sim'],soPerf:['contratos','admin']}, {k:'encerramentoData',l:'Data do encerramento antecipado',t:'date',soPerf:['contratos','admin']}, {k:'encerramentoJust',l:'Justificativa do encerramento',t:'textarea',soPerf:['contratos','admin']},
-    {k:'obs',l:'Observações',t:'textarea'}
+    {k:'obs',l:'Observações',t:'textarea'},
+    {k:'notasInternas',l:'Notas internas',t:'hidden'}
   ],
   cols:['obra','nome'], ordem:(a,b) => a.obra.localeCompare(b.obra) || a.nome.localeCompare(b.nome),
   padrao:() => ({obra:F.obra, tipo:'Terceira', status:'Ativa', aditivo:'Não', contratoEncerrado:'Não'})
@@ -4708,19 +4709,21 @@ function topoHTML(){
   const eu = {email:EU.email, cargo:EU.cargo, obras:EU.obras};
   const adm = EU.perfil === 'admin';
   const isDocM = EU.perfil === 'docmensal';
-  const meusAll = (!isDocM && EU.cargo) ? rotinaItens(eu, hoje, DB.RotinaRegs) : [];
+  const isContr = EU.perfil === 'contratos';
+  const perfilMinimo = isDocM || isContr;
+  const meusAll = (!perfilMinimo && EU.cargo) ? rotinaItens(eu, hoje, DB.RotinaRegs) : [];
   const meus = meusAll.filter(x => x.m.notificar !== 'Não');
   const pendMeus = meus.filter(x => !x.ok);
-  const atrAll = (!isDocM && EU.cargo) ? rotinaAtrasos(eu) : [];
+  const atrAll = (!perfilMinimo && EU.cargo) ? rotinaAtrasos(eu) : [];
   const atr = atrAll.filter(x => x.m.notificar !== 'Não');
-  const insA = isDocM ? [] : inspAbertos().sort((a, b) => a.prazo.localeCompare(b.prazo)), insV = insA.filter(inspVencido);
-  const exc = isDocM ? [] : excVigentes();
-  const venc = isDocM ? [] : vencItens(), vv = venc.filter(x => x.d < 0), v7 = venc.filter(x => x.d >= 0 && x.d <= 7), v30 = venc.filter(x => x.d > 7);
-  const cien = isDocM ? [] : avPendCiencia();
-  const alSis = alertasSistema(selObras(), F.mes || mesISO());
-  const eq = (adm && !isDocM) ? (DB.Equipe || []).filter(u => u.ativo === 'Sim' && u.cargo).map(u => {
+  const insA = perfilMinimo ? [] : inspAbertos().sort((a, b) => a.prazo.localeCompare(b.prazo)), insV = insA.filter(inspVencido);
+  const exc = perfilMinimo ? [] : excVigentes();
+  const venc = perfilMinimo ? [] : vencItens(), vv = venc.filter(x => x.d < 0), v7 = venc.filter(x => x.d >= 0 && x.d <= 7), v30 = venc.filter(x => x.d > 7);
+  const cien = perfilMinimo ? [] : avPendCiencia();
+  const alSis = isContr ? [] : alertasSistema(selObras(), F.mes || mesISO());
+  const eq = (adm && !perfilMinimo) ? (DB.Equipe || []).filter(u => u.ativo === 'Sim' && u.cargo).map(u => {
     const its = rotinaItens(u, hoje, DB.RotinaRegs); return {u, its, pct:rotinaPct(its), atr:rotinaAtrasos(u).length}; }).filter(x => x.its.length).sort((a, b) => b.atr - a.atr || a.pct - b.pct) : [];
-  const camp = isDocM ? [] : (DB.Campanhas || []).filter(x => (x.status === 'Planejada' || x.status === 'Em andamento') && diasEntre(hoje, x.dataSugerida) <= 14).sort((a, b) => a.dataSugerida.localeCompare(b.dataSugerida));
+  const camp = perfilMinimo ? [] : (DB.Campanhas || []).filter(x => (x.status === 'Planejada' || x.status === 'Em andamento') && diasEntre(hoje, x.dataSugerida) <= 14).sort((a, b) => a.dataSugerida.localeCompare(b.dataSugerida));
   // docmensal: contar docs pendentes/enviados para nível
   var _dmEnv = 0, _dmPend = 0, _dmRep = 0;
   if(isDocM){
@@ -4729,31 +4732,46 @@ function topoHTML(){
     _dmPend = _dAll.filter(d => d.status==='Pendente' || !d.status).length;
     _dmRep = _dAll.filter(d => d.status==='Reprovado').length;
   }
-  const nivel = isDocM ? ((_dmPend || _dmRep) ? 'bad' : _dmEnv ? 'warn' : 'ok') : (vv.length || v7.length || atr.length || insV.length) ? 'bad' : (pendMeus.length || v30.length || cien.length || insA.length || exc.length) ? 'warn' : 'ok';
+  // contratos: alertas de contrato vencendo
+  var _cVenc = 0, _cVenc30 = 0;
+  if(isContr){
+    (DB.Empresas || []).filter(function(e){ return e.status === 'Ativa' && e.contratoFim; }).forEach(function(e){
+      var d = diasEntre(hoje, e.contratoFim);
+      if(d < 0) _cVenc++;
+      else if(d <= 30) _cVenc30++;
+    });
+  }
+  const nivel = isDocM ? ((_dmPend || _dmRep) ? 'bad' : _dmEnv ? 'warn' : 'ok') : isContr ? (_cVenc ? 'bad' : _cVenc30 ? 'warn' : 'ok') : (vv.length || v7.length || atr.length || insV.length) ? 'bad' : (pendMeus.length || v30.length || cien.length || insA.length || exc.length) ? 'warn' : 'ok';
   const aberto = TOPO === true;
   const pm = rotinaPct(meus);
   const tag = (t, c, nav) => `<span class="tg ${c}${nav ? ' lk-tg' : ''}"${nav ? ' ' + nav : ''}>${t}</span>`;
   let head = `<div class="topo-h"><span class="tdata">${esc(dataTxt)}</span><span class="tags">`;
-  if(!isDocM && EU.cargo && meus.length) head += tag('Rotina ' + meus.filter(x => x.ok).length + '/' + meus.length, pendMeus.length ? 'warn' : 'ok');
+  if(!perfilMinimo && EU.cargo && meus.length) head += tag('Rotina ' + meus.filter(x => x.ok).length + '/' + meus.length, pendMeus.length ? 'warn' : 'ok');
   if(atr.length) head += tag(atr.length + ' atrasada(s)', 'bad');
   const nPortal = podeEditar() ? portalFila().length : 0;
-  if(nPortal) head += tag(nPortal + ' doc. do portal a conferir (Terceiros)', 'warn');
+  if(!isContr && nPortal) head += tag(nPortal + ' doc. do portal a conferir (Terceiros)', 'warn');
   if(isDocM){
     if(_dmEnv) head += tag(_dmEnv + ' doc. enviado(s) p/ analisar', 'warn');
     if(_dmPend) head += tag(_dmPend + ' doc. pendente(s) de envio', 'bad');
     if(_dmRep) head += tag(_dmRep + ' doc. reprovado(s)', 'bad');
   }
-  const insAnd = insA.filter(x => x.status === 'Em andamento');
-  if(insAnd.length) head += tag(insAnd.length + ' em andamento', 'em', 'data-v="obras"');
-  if(insA.length) head += tag(insA.length + ' inspeção(ões) em aberto', insV.length ? 'bad' : 'warn', 'data-v="obras"');
-  if(vv.length) head += tag(vv.length + ' vencido(s)', 'bad');
-  if(v7.length) head += tag(v7.length + ' em 7 dias', 'bad');
-  if(v30.length) head += tag(v30.length + ' em 30 dias', 'warn');
-  if(exc.length) head += tag(exc.length + ' liberação(ões) sem SST', 'warn');
-  if(cien.length) head += tag('Avaliação p/ ciência', 'warn');
+  if(isContr){
+    if(_cVenc) head += tag(_cVenc + ' contrato(s) vencido(s)', 'bad', 'data-v="contr"');
+    if(_cVenc30) head += tag(_cVenc30 + ' contrato(s) vencendo em 30 dias', 'warn', 'data-v="contr"');
+  }
+  if(!isContr){
+    const insAnd = insA.filter(x => x.status === 'Em andamento');
+    if(insAnd.length) head += tag(insAnd.length + ' em andamento', 'em', 'data-v="obras"');
+    if(insA.length) head += tag(insA.length + ' inspeção(ões) em aberto', insV.length ? 'bad' : 'warn', 'data-v="obras"');
+    if(vv.length) head += tag(vv.length + ' vencido(s)', 'bad');
+    if(v7.length) head += tag(v7.length + ' em 7 dias', 'bad');
+    if(v30.length) head += tag(v30.length + ' em 30 dias', 'warn');
+    if(exc.length) head += tag(exc.length + ' liberação(ões) sem SST', 'warn');
+    if(cien.length) head += tag('Avaliação p/ ciência', 'warn');
+  }
   if(alSis.length) head += tag(alSis.length + ' alerta(s) do sistema', 'warn');
   if(nivel === 'ok' && !alSis.length) head += tag('Tudo em dia', 'ok');
-  head += `</span><span class="topo-r">${isDocM ? '' : '<button class="btn" data-act="lanc-novo">+ Lançar o dia</button><button class="btn ghost" data-act="insp-nova">+ Vistoria</button>'}<button class="btn ghost sm" data-act="topo-tog">${aberto ? 'Fechar detalhes' : 'Detalhes'}</button></span></div>`;
+  head += `</span><span class="topo-r">${perfilMinimo ? '' : '<button class="btn" data-act="lanc-novo">+ Lançar o dia</button><button class="btn ghost" data-act="insp-nova">+ Vistoria</button>'}<button class="btn ghost sm" data-act="topo-tog">${aberto ? 'Fechar detalhes' : 'Detalhes'}</button></span></div>`;
   const fbar = `<div class="topo-frase">💡 <em>${esc(fraseDia())}</em></div>`;
   if(!aberto) return `<div class="topo ${nivel}">${head}${fbar}</div>`;
   let corpo = '';
@@ -4767,7 +4785,18 @@ function topoHTML(){
       corpo += `</ul></div>`;
     }
   }
-  if(!isDocM){
+  if(isContr){
+    var contrAtivas = (DB.Empresas || []).filter(function(e){ return e.status === 'Ativa'; });
+    var contrVenc = contrAtivas.filter(function(e){ return e.contratoFim && diasEntre(hoje, e.contratoFim) < 0; });
+    var contrVenc30 = contrAtivas.filter(function(e){ return e.contratoFim && diasEntre(hoje, e.contratoFim) >= 0 && diasEntre(hoje, e.contratoFim) <= 30; });
+    if(contrVenc.length || contrVenc30.length){
+      corpo += `<div class="topo-s"><h4>Contratos com atenção</h4><ul class="vl">`;
+      contrVenc.forEach(function(e){ corpo += `<li class="bad"><button class="lk" data-v="contr">${esc(e.nome)} — contrato vencido desde ${esc(brData(e.contratoFim))}</button></li>`; });
+      contrVenc30.forEach(function(e){ corpo += `<li class="warn"><button class="lk" data-v="contr">${esc(e.nome)} — vence em ${diasEntre(hoje, e.contratoFim)} dia(s) (${esc(brData(e.contratoFim))})</button></li>`; });
+      corpo += `</ul></div>`;
+    }
+  }
+  if(!perfilMinimo){
     if(EU.cargo){
       corpo += `<div class="topo-s"><h4>Minha rotina de hoje — ${esc(EU.cargo)}</h4>${meus.length ? `<div class="bar" style="margin:4px 0 8px"><i style="width:${pm || 0}%;background:${corP(pm)}"></i></div><div class="pills">${meus.map(x => {
         const c = x.ok ? 'ok' : (!x.diaria && !x.quinz && diaSem(hoje) >= 4) ? 'bad' : 'warn';
@@ -5924,22 +5953,28 @@ function vContrEmpFicha(obras){
   // Docs aprovados da empresa
   const docsEmp = (DB.DocsEmpresa||[]).filter(d => d.empresaId === e.id && /^Aprovado/.test(d.status));
 
-  // Cadastro completo
-  let cadHtml = `<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 10px">📋 Cadastro da empresa</h3>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 16px;max-width:700px">
-      <label style="font-size:.85rem"><b>Empresa</b><br><input type="text" id="contr-cad-nome" value="${esc(e.nome||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"${pode?'':' disabled'}></label>
-      <label style="font-size:.85rem"><b>CNPJ</b><br><input type="text" id="contr-cad-cnpj" value="${esc(e.cnpj||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"${pode?'':' disabled'}></label>
-      <label style="font-size:.85rem"><b>Responsável / contato</b><br><input type="text" id="contr-cad-contato" value="${esc(e.contato||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"${pode?'':' disabled'}></label>
-      <label style="font-size:.85rem"><b>E-mail</b><br><input type="email" id="contr-cad-email" value="${esc(e.email||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"${pode?'':' disabled'}></label>
-      <label style="font-size:.85rem"><b>Escopo do serviço</b><br><input type="text" id="contr-cad-escopo" value="${esc(e.escopo||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"${pode?'':' disabled'}></label>
-      <label style="font-size:.85rem"><b>Nº do contrato</b><br><input type="text" id="contr-cad-contrato" value="${esc(e.contratoNum||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"${pode?'':' disabled'}></label>
-      <label style="font-size:.85rem"><b>Início do contrato</b><br><input type="date" id="contr-cad-inicio" value="${esc(e.contratoInicio||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"${pode?'':' disabled'}></label>
-      <label style="font-size:.85rem"><b>Fim do contrato</b><br><input type="date" id="contr-cad-fim" value="${esc(e.contratoFim||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"${pode?'':' disabled'}></label>
-      <label style="font-size:.85rem"><b>Mobilização</b><br><input type="date" id="contr-cad-mob" value="${esc(e.mobilizacao||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px"${pode?'':' disabled'}></label>
-      <label style="font-size:.85rem"><b>Situação</b><br><input type="text" value="${esc(e.status||'')}" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px" disabled></label>
+  // Observações internas
+  var notasRaw = e.notasInternas || '[]';
+  var notas = [];
+  try { notas = JSON.parse(notasRaw); } catch(_){}
+  notas.sort(function(a,b){ return (b.d||'').localeCompare(a.d||''); });
+  var notasHtml = notas.map(function(n, i){
+    var podeExcl = n.aid === EU.email;
+    return '<div style="border-left:3px solid ' + (podeExcl ? 'var(--acc)' : '#ccc') + ';padding:6px 10px;margin-bottom:8px;background:#f9f9f8;border-radius:0 6px 6px 0">'
+      + '<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:3px">'
+      + '<span style="font-size:.78rem;color:#666"><b>' + esc(n.a||'—') + '</b> · ' + esc(brData(n.d ? n.d.slice(0,10) : '')) + (n.d && n.d.length > 10 ? ' ' + esc(n.d.slice(11,16)) : '') + '</span>'
+      + (podeExcl ? '<button class="btn ghost sm" data-act="contr-nota-del" data-eid="' + esc(e.id) + '" data-idx="' + i + '" style="font-size:.7rem;padding:2px 6px;color:var(--bad)">Excluir</button>' : '')
+      + '</div>'
+      + '<p style="margin:0;font-size:.85rem;white-space:pre-wrap">' + esc(n.t||'') + '</p>'
+      + '</div>';
+  }).join('');
+  let cadHtml = `<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 10px">📝 Observações internas</h3>
+    <p style="margin:0 0 8px;font-size:.8rem;color:#888">Visível para todos os perfis. Apenas quem escreveu pode excluir.</p>
+    <div style="margin-bottom:10px">
+      <textarea id="contr-nota-txt" rows="2" placeholder="Adicionar uma observação..." style="width:100%;max-width:700px;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;resize:vertical"></textarea>
+      <div style="margin-top:4px"><button class="btn sm" data-act="contr-nota-add" data-eid="${esc(e.id)}">Adicionar observação</button></div>
     </div>
-    <label style="font-size:.85rem;display:block;max-width:700px;margin-top:8px"><b>Observações</b><br><textarea id="contr-cad-obs" rows="2" style="width:100%;padding:6px 8px;border:1px solid #ccc;border-radius:6px;font-size:.85rem;margin-top:2px;resize:vertical"${pode?'':'disabled'}>${esc(e.obs||'')}</textarea></label>
-    ${pode ? `<div style="margin-top:8px"><button class="btn sm" data-act="contr-cad-salvar" data-eid="${esc(e.id)}">Salvar cadastro</button></div>` : ''}
+    ${notas.length ? notasHtml : '<p class="cont" style="margin:0;font-size:.82rem">Nenhuma observação registrada.</p>'}
   </div>`;
 
   // Docs aprovados
@@ -7729,27 +7764,45 @@ document.addEventListener('click', async e => {
     }
     else if(a==='contr-emp-ficha'){ CONTR_EMP_FICHA = id; CONTR_SUB = 'empresas'; render(); window.scrollTo(0,0); }
     else if(a==='contr-emp-voltar'){ CONTR_EMP_FICHA = null; render(); }
-    else if(a==='contr-cad-salvar'){
-      const eid = el.dataset.eid;
-      const emp = (DB.Empresas||[]).find(x => x.id === eid);
-      if(!emp) return;
-      emp.nome = (document.getElementById('contr-cad-nome')||{}).value || emp.nome;
-      emp.cnpj = (document.getElementById('contr-cad-cnpj')||{}).value || '';
-      emp.contato = (document.getElementById('contr-cad-contato')||{}).value || '';
-      emp.email = (document.getElementById('contr-cad-email')||{}).value || '';
-      emp.escopo = (document.getElementById('contr-cad-escopo')||{}).value || '';
-      emp.contratoNum = (document.getElementById('contr-cad-contrato')||{}).value || '';
-      emp.contratoInicio = (document.getElementById('contr-cad-inicio')||{}).value || '';
-      emp.contratoFim = (document.getElementById('contr-cad-fim')||{}).value || '';
-      emp.mobilizacao = (document.getElementById('contr-cad-mob')||{}).value || '';
-      emp.obs = (document.getElementById('contr-cad-obs')||{}).value || '';
+    else if(a==='contr-nota-add'){
+      var eid2 = el.dataset.eid;
+      var txt = (document.getElementById('contr-nota-txt')||{}).value || '';
+      if(!txt.trim()){ toast('Escreva algo antes de adicionar.', 'bad'); return; }
+      var emp2 = (DB.Empresas||[]).find(function(x){ return x.id === eid2; });
+      if(!emp2) return;
+      var notas2 = [];
+      try { notas2 = JSON.parse(emp2.notasInternas || '[]'); } catch(_){}
+      notas2.push({t: txt.trim(), a: EU.nome, aid: EU.email, d: new Date().toISOString().slice(0,16)});
+      emp2.notasInternas = JSON.stringify(notas2);
       el.disabled = true; el.textContent = 'Salvando...';
-      (async () => {
+      (async function(){
         try {
-          if(FILA_ON){ enfileirar('salvar', {aba:'Empresas', linha:emp}); render(); return; }
-          await api('salvar', {aba:'Empresas', linha:emp});
-          toast('Cadastro atualizado!'); await recarregarLeve(); render();
-        } catch(err){ toast('Erro: ' + err.message, 'bad'); el.disabled = false; el.textContent = 'Salvar cadastro'; }
+          if(FILA_ON){ enfileirar('salvar', {aba:'Empresas', linha:emp2}); render(); return; }
+          await api('salvar', {aba:'Empresas', linha:emp2});
+          toast('Observação adicionada!'); await recarregarLeve(); render();
+        } catch(err){ toast('Erro: ' + err.message, 'bad'); el.disabled = false; el.textContent = 'Adicionar observação'; }
+      })();
+    }
+    else if(a==='contr-nota-del'){
+      var eidD = el.dataset.eid;
+      var idx = parseInt(el.dataset.idx, 10);
+      var empD = (DB.Empresas||[]).find(function(x){ return x.id === eidD; });
+      if(!empD) return;
+      var notasD = [];
+      try { notasD = JSON.parse(empD.notasInternas || '[]'); } catch(_){}
+      notasD.sort(function(a,b){ return (b.d||'').localeCompare(a.d||''); });
+      if(idx < 0 || idx >= notasD.length) return;
+      if(notasD[idx].aid !== EU.email){ toast('Apenas quem escreveu pode excluir.', 'bad'); return; }
+      if(!confirm('Excluir esta observação?')) return;
+      notasD.splice(idx, 1);
+      empD.notasInternas = JSON.stringify(notasD);
+      el.disabled = true;
+      (async function(){
+        try {
+          if(FILA_ON){ enfileirar('salvar', {aba:'Empresas', linha:empD}); render(); return; }
+          await api('salvar', {aba:'Empresas', linha:empD});
+          toast('Observação excluída.'); await recarregarLeve(); render();
+        } catch(err){ toast('Erro: ' + err.message, 'bad'); el.disabled = false; }
       })();
     }
     else if(a==='contr-copiar-link'){
