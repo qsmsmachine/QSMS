@@ -6501,6 +6501,7 @@ function vDocMFicha(){
     ${kpi('Total', tercsEmp.length, '', 'info')}
   </div>`;
   if(tercsEmp.length){
+    efetivoHtml += `<div style="margin-bottom:8px"><button class="btn ghost sm" data-act="rel-efetivo-emp" data-id="${esc(eid)}">📋 Baixar lista de efetivo</button></div>`;
     efetivoHtml += `<details><summary style="cursor:pointer;font-size:.85rem;color:var(--info);margin-bottom:6px">Ver lista de trabalhadores</summary>`;
     efetivoHtml += `<table class="crud" style="font-size:.82rem"><thead><tr><th>Nome</th><th>Função</th><th>Situação</th></tr></thead><tbody>`;
     tercsEmp.sort((a,b) => {
