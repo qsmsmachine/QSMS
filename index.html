@@ -5656,13 +5656,13 @@ function indManualDe(obra, mes){ var m = Z(); (DB.Indicadores || []).forEach(fun
 function vIndicadores(){
   var mes = F.mes || hojeISO().slice(0, 7), lista = F.obra ? [F.obra] : obrasNomes();
   var pode = EU.perfil === 'admin' || EU.perfil === 'editor';
-  var linhas = lista.map(function(o){ var s = statsObra(o, mes), m = indManualDe(o, mes); return '<tr><td><b>' + esc(o) + '</b></td>' + IND_COLS.map(function(c){ return '<td>' + s[c[0]] + '</td>'; }).join('') + (pode ? '<td><button class=”btn ghost sm” data-act=”ind-editar” data-o=”' + esc(o) + '” data-m=”' + esc(mes) + '”>Editar</button></td>' : '<td></td>') + '</tr>'; }).join('');
+  var linhas = lista.map(function(o){ var s = statsObra(o, mes), m = indManualDe(o, mes); return '<tr><td><b>' + esc(o) + '</b></td>' + IND_COLS.map(function(c){ return '<td>' + s[c[0]] + '</td>'; }).join('') + (pode ? '<td><button class="btn ghost sm" data-act="ind-editar" data-o="' + esc(o) + '" data-m="' + esc(mes) + '">Editar</button></td>' : '<td></td>') + '</tr>'; }).join('');
   var tot = statsMes(mes, lista);
-  return '<div class=”nota”>Indicadores consolidados: <b>automático</b> (lançamentos do dia, vistorias, ocorrências, desvios) <b>+ ajustes manuais</b>. Clique em <b>Editar</b> para ajustar os números de qualquer obra — os valores que você informar <b>substituem o ajuste manual</b> anterior e somam ao automático.</div>'
-  + '<div class=”toolbar”><label>Mês<select data-g=”mes”>' + mesesDados().reverse().map(function(x){ return '<option value=”' + x + '”' + (x === mes ? ' selected' : '') + '>' + nomeMes(x) + '</option>'; }).join('') + '</select></label><label>Obra<select data-g=”obra”><option value=””>Todas</option>' + obrasNomes().map(function(o){ return '<option' + (o === F.obra ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label></div>'
+  return '<div class="nota">Indicadores consolidados: <b>automático</b> (lançamentos do dia, vistorias, ocorrências, desvios) <b>+ ajustes manuais</b>. Clique em <b>Editar</b> para ajustar os números de qualquer obra — os valores que você informar <b>substituem o ajuste manual</b> anterior e somam ao automático.</div>'
+  + '<div class="toolbar"><label>Mês<select data-g="mes">' + mesesDados().reverse().map(function(x){ return '<option value="' + x + '"' + (x === mes ? ' selected' : '') + '>' + nomeMes(x) + '</option>'; }).join('') + '</select></label><label>Obra<select data-g="obra"><option value="">Todas</option>' + obrasNomes().map(function(o){ return '<option' + (o === F.obra ? ' selected' : '') + '>' + esc(o) + '</option>'; }).join('') + '</select></label></div>'
   + '<h2>Números de ' + esc(nomeMes(mes)) + ' por obra</h2>'
-  + '<div class=”card” style=”overflow-x:auto”>' + (lista.length ? '<table class=”crud”><thead><tr><th>Obra</th>' + IND_COLS.map(function(c){ return '<th>' + c[1] + '</th>'; }).join('') + '<th></th></tr></thead><tbody>' + linhas + (lista.length > 1 ? '<tr style=”font-weight:700;border-top:2px solid var(--line)”><td>Total</td>' + IND_COLS.map(function(c){ return '<td>' + tot[c[0]] + '</td>'; }).join('') + '<td></td></tr>' : '') + '</tbody></table>' : '<p class=”vazio”>Cadastre obras em Administração.</p>') + '</div>'
-  + '<h2>Atividades extras (gestão / coordenação)</h2><p class=”cont” style=”margin-top:0”>Registre atividades fora da rotina de obras: audiências, reuniões com clientes, treinamentos externos, vistorias de órgãos, pareceres técnicos, documentos elaborados, etc.</p>' + vCrud('AtivExtras');
+  + '<div class="card" style="overflow-x:auto">' + (lista.length ? '<table class="crud"><thead><tr><th>Obra</th>' + IND_COLS.map(function(c){ return '<th>' + c[1] + '</th>'; }).join('') + '<th></th></tr></thead><tbody>' + linhas + (lista.length > 1 ? '<tr style="font-weight:700;border-top:2px solid var(--line)"><td>Total</td>' + IND_COLS.map(function(c){ return '<td>' + tot[c[0]] + '</td>'; }).join('') + '<td></td></tr>' : '') + '</tbody></table>' : '<p class="vazio">Cadastre obras em Administração.</p>') + '</div>'
+  + '<h2>Atividades extras (gestão / coordenação)</h2><p class="cont" style="margin-top:0">Registre atividades fora da rotina de obras: audiências, reuniões com clientes, treinamentos externos, vistorias de órgãos, pareceres técnicos, documentos elaborados, etc.</p>' + vCrud('AtivExtras');
 }
 /* Modal para editar indicadores de uma obra/mês — abre com totais (auto+manual), salva só o ajuste manual */
 function indEditarModal(obra, mes){
@@ -5672,13 +5672,13 @@ function indEditarModal(obra, mes){
     var label = col ? col[1] : k;
     var auto = s[k] - m[k];
     var total = s[k];
-    return '<label style=”display:flex;flex-direction:column;gap:2px”><span>' + esc(label) + ' <small class=”cont”>(auto: ' + auto + ')</small></span><input type=”number” name=”ind_' + k + '” value=”' + total + '” min=”0” data-auto=”' + auto + '” style=”width:100%”></label>';
+    return '<label style="display:flex;flex-direction:column;gap:2px"><span>' + esc(label) + ' <small class="cont">(auto: ' + auto + ')</small></span><input type="number" name="ind_' + k + '" value="' + total + '" min="0" data-auto="' + auto + '" style="width:100%"></label>';
   });
   var existente = (DB.Indicadores || []).find(function(i){ return i.mes === mes && i.obra === obra; });
-  $('#modal').innerHTML = '<div class=”box wide-box”><h3>Editar indicadores — ' + esc(obra) + ' — ' + esc(nomeMes(mes)) + '</h3>'
-    + '<p class=”cont” style=”margin:0 0 12px”>Os valores abaixo já incluem o automático. Ajuste o número final desejado — a diferença será salva como complemento manual.</p>'
-    + '<form id=”ind-edit-form”><div class=”fgrid”>' + campos.join('') + '</div>'
-    + '<div class=”acts”><button type=”button” class=”btn ghost” data-act=”fechar”>Cancelar</button><button class=”btn” type=”submit”>Salvar</button></div></form></div>';
+  $('#modal').innerHTML = '<div class="box wide-box"><h3>Editar indicadores — ' + esc(obra) + ' — ' + esc(nomeMes(mes)) + '</h3>'
+    + '<p class="cont" style="margin:0 0 12px">Os valores abaixo já incluem o automático. Ajuste o número final desejado — a diferença será salva como complemento manual.</p>'
+    + '<form id="ind-edit-form"><div class="fgrid">' + campos.join('') + '</div>'
+    + '<div class="acts"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button class="btn" type="submit">Salvar</button></div></form></div>';
   $('#modal').classList.remove('hidden');
   $('#ind-edit-form').dataset.obra = obra;
   $('#ind-edit-form').dataset.mes = mes;
