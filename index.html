@@ -6533,6 +6533,18 @@ function vDocMFicha(){
     </div>`;
   }
 
+  // Docs da empresa (mesma lógica do contratos)
+  var docsEmpDm = (DB.DocsEmpresa||[]).filter(d => d.empresaId === eid);
+  var docsEmpHtml = '';
+  if(docsEmpDm.length){
+    docsEmpHtml = `<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 8px">📄 Documentação da empresa</h3>
+      <table class="crud"><thead><tr><th>Documento</th><th>Status</th><th>Validade</th><th>Data avaliação</th><th></th></tr></thead><tbody>
+      ${docsEmpDm.map(d => `<tr><td>${esc(d.doc)}</td><td>${chip(d.status, /^Aprovado/.test(d.status) ? 'ok' : d.status === 'Reprovado' ? 'bad' : d.status === 'Vencido' ? 'bad' : 'warn')}</td><td>${esc(brData(d.validade)) || '—'}</td><td>${esc(brData(d.dataAvaliacao)) || '—'}</td><td>${d.arquivoId ? '<button class="btn ghost sm" data-act="baixar" data-id="' + esc(d.arquivoId) + '">📎 Ver arquivo</button>' : ''}</td></tr>`).join('')}
+      </tbody></table></div>`;
+  } else {
+    docsEmpHtml = '<div class="card" style="margin-bottom:16px"><h3 style="margin:0 0 8px">📄 Documentação da empresa</h3><p class="vazio">Nenhum documento cadastrado para esta empresa.</p></div>';
+  }
+
   return `<a class="back" data-act="docm-voltar" style="cursor:pointer">← Voltar para lista</a>
   <h2 style="margin-top:4px;font-size:1.3rem">${esc(e.nome)}</h2>
   <p class="cont" style="margin:0 0 12px">${esc(e.obra)} · ${esc(e.tipo || 'Terceira')} · ${chip(e.status, e.status==='Ativa'?'ok':'')}${e.cnpj ? ' · CNPJ ' + esc(e.cnpj) : ''}${e.escopo ? ' · ' + esc(e.escopo) : ''}${e.email ? ' · ' + esc(e.email) : ''}${e.telefone ? ' · ☎ ' + esc(e.telefone) : ''}${e.contato ? '<br>Contato: ' + esc(e.contato) : ''}</p>
@@ -6544,6 +6556,7 @@ function vDocMFicha(){
     ${kpi('Total meses', meses.length, docs.length + ' documento(s) total', 'info')}
   </div>
   ${cadHtml}
+  ${docsEmpHtml}
   ${efetivoHtml}
   ${cobrarHtml}
   ${filtro}
