@@ -4764,8 +4764,8 @@ function topoHTML(){
     if(_cVenc) head += tag(_cVenc + ' contrato(s) vencido(s)', 'bad', 'data-v="contr"');
     if(_cVenc30) head += tag(_cVenc30 + ' contrato(s) vencendo em 30 dias', 'warn', 'data-v="contr"');
   }
+  const insAnd = isContr ? [] : insA.filter(x => x.status === 'Em andamento');
   if(!isContr){
-    const insAnd = insA.filter(x => x.status === 'Em andamento');
     if(insAnd.length) head += tag(insAnd.length + ' em andamento', 'em', 'data-v="obras"');
     if(insA.length) head += tag(insA.length + ' inspeção(ões) em aberto', insV.length ? 'bad' : 'warn', 'data-v="obras"');
     if(vv.length) head += tag(vv.length + ' vencido(s)', 'bad');
@@ -4841,7 +4841,7 @@ function topoHTML(){
 function pintarTopo(){
   const el = document.getElementById('topo'); if(!el) return;
   if(EU.perfil === 'gerencia' || EU.perfil === 'administrativo'){ el.innerHTML = ''; return; }
-  try{ el.innerHTML = topoHTML(); }catch(e){ el.innerHTML = ''; }
+  try{ el.innerHTML = topoHTML(); }catch(ex){ console.error('pintarTopo erro:', ex); el.innerHTML = ''; }
 }
 
 /* ---------- onde ficam os dados e backups ---------- */
