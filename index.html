@@ -6094,7 +6094,7 @@ MOD.DocsMensais = {nome:'Documentos mensais', sing:'documento mensal', semFiltro
   padrao:() => ({obra:F.obra, mes:hojeISO().slice(0,7), status:'Pendente'})
 };
 
-let DOCM_SUB = 'painel', DOCM_JANELA = '', DOCM_JANELA_EMP = {}, DOCM_ITENS = null, DOCM_FICHA = null, DOCM_MES_FILTRO = '', DOCM_FILTRO_STATUS = 'todas', DOCM_REL_MES = '', DOCM_REL_OBRA = '';
+let DOCM_SUB = 'painel', DOCM_JANELA = '', DOCM_JANELA_EMP = {}, DOCM_ITENS = null, DOCM_FICHA = null, DOCM_MES_FILTRO = '', DOCM_FILTRO_STATUS = 'todas', DOCM_REL_MES = '', DOCM_REL_OBRA = '', DOCM_REL_EMP = '';
 async function docmCarregarJanela(){
   if(DOCM_JANELA !== '' || Object.keys(DOCM_JANELA_EMP).length) return;
   try { const r = await api('docmJanelaGet'); DOCM_JANELA = r.mes || ''; DOCM_JANELA_EMP = r.porEmpresa || {}; } catch(e){}
@@ -6253,10 +6253,12 @@ function vDocMRelatorio(obras){
   const mesRef = docmMesRefGeral();
   const mesSel = DOCM_REL_MES || mesRef;
   const obraSel = DOCM_REL_OBRA || '';
+  const empSel = DOCM_REL_EMP || '';
   const obrasUnicas = [...new Set(obras)].sort();
 
   // filtrar dados
-  const emps = (DB.Empresas||[]).filter(e => e.status==='Ativa' && obras.indexOf(e.obra)>=0 && (!obraSel || e.obra===obraSel));
+  const emps = (DB.Empresas||[]).filter(e => e.status==='Ativa' && obras.indexOf(e.obra)>=0 && (!obraSel || e.obra===obraSel) && (!empSel || e.id===empSel));
+  const empsParaFiltro = (DB.Empresas||[]).filter(e => e.status==='Ativa' && obras.indexOf(e.obra)>=0 && (!obraSel || e.obra===obraSel)).sort((a,b) => a.nome.localeCompare(b.nome));
   const docs = DB.DocsMensais||[];
 
   // montar relatório
@@ -6286,18 +6288,23 @@ function vDocMRelatorio(obras){
         <option value="">Todas as obras</option>
         ${obrasUnicas.map(o => `<option value="${esc(o)}" ${o===obraSel?'selected':''}>${esc(o)}</option>`).join('')}
       </select></label>
+      <label style="font-size:.85rem"><b>Empresa</b><br><select id="docm-rel-emp" style="padding:6px 8px;border:1px solid #ccc;border-radius:6px">
+        <option value="">Todas as empresas</option>
+        ${empsParaFiltro.map(e => `<option value="${esc(e.id)}" ${e.id===empSel?'selected':''}>${esc(e.nome)}</option>`).join('')}
+      </select></label>
       <button class="btn sm" data-act="docm-rel-filtrar">🔍 Filtrar</button>
       <button class="btn ghost sm" data-act="docm-rel-exportar" style="margin-left:auto">📥 Exportar CSV</button>
     </div>
   </div>`;
 
   if(!linhas.length){
-    return filtroHtml + `<div class="card"><p class="vazio" style="margin:0">✅ Nenhuma pendência encontrada para ${nomeMes(mesSel)}${obraSel ? ' na obra ' + obraSel : ''}.</p></div>`;
+    const empNome = empSel ? ((empsParaFiltro.find(function(x){ return x.id === empSel; })||{}).nome||'') : '';
+    return filtroHtml + `<div class="card"><p class="vazio" style="margin:0">✅ Nenhuma pendência encontrada para ${nomeMes(mesSel)}${obraSel ? ' na obra ' + obraSel : ''}${empNome ? ' — ' + esc(empNome) : ''}.</p></div>`;
   }
 
   let tabelaHtml = `<div class="card" style="padding:0;overflow:auto">
     <div style="padding:12px 16px;border-bottom:1px solid #e0e0e0;display:flex;align-items:center;gap:8px">
-      <b>${linhas.length} pendência(s)</b> em ${nomeMes(mesSel)}${obraSel ? ' — ' + obraSel : ''} — ${emps.length} empresa(s)
+      <b>${linhas.length} pendência(s)</b> em ${nomeMes(mesSel)}${obraSel ? ' — ' + obraSel : ''} — ${emps.length} empresa(s)${empSel ? ' (filtrado)' : ''}
     </div>
     <table class="crud" style="margin:0"><thead><tr><th>Obra</th><th>Empresa</th><th>Documento</th><th>Status</th><th>Observação</th><th></th></tr></thead><tbody>`;
 
@@ -7872,13 +7879,15 @@ document.addEventListener('click', async e => {
     else if(a==='docm-rel-filtrar'){
       DOCM_REL_MES = (document.getElementById('docm-rel-mes')||{}).value || '';
       DOCM_REL_OBRA = (document.getElementById('docm-rel-obra')||{}).value || '';
+      DOCM_REL_EMP = (document.getElementById('docm-rel-emp')||{}).value || '';
       render();
     }
     else if(a==='docm-rel-exportar'){
       const mesF = DOCM_REL_MES || docmMesRefGeral();
       const obraF = DOCM_REL_OBRA || '';
+      const empF = DOCM_REL_EMP || '';
       const obras = selObras();
-      const emps = (DB.Empresas||[]).filter(e => e.status==='Ativa' && obras.indexOf(e.obra)>=0 && (!obraF || e.obra===obraF));
+      const emps = (DB.Empresas||[]).filter(e => e.status==='Ativa' && obras.indexOf(e.obra)>=0 && (!obraF || e.obra===obraF) && (!empF || e.id===empF));
       const docs = DB.DocsMensais||[];
       const nomes = docmItensNomes();
       let csv = 'Obra;Empresa;Documento;Status;Observação\n';
