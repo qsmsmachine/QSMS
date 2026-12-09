@@ -444,6 +444,7 @@ function aplicarDados(d){
   EU = d.eu; delete d.eu; DB = d;
   ['Indicadores','Documentos','Funcionarios','EPIs','RegistrosSeg','BaseIA','Desvios','Ocorrencias','Auditorias5S','Normas','AvaliacoesTST','Terceiros','Empresas','TercDocs','DocsEmpresa','FuncDocs','RotinaModelos','RotinaRegs','Atividades','InspCampo','LiberacoesExc','Campanhas','Reunioes','Equipe','TiposAchado','Maquinas','Programas','Advertencias','Provas','OcorrEmp','DocsRecebidos','Pendencias','ObraApont','ObraFotos','ObraExtintores','Tratativas'].forEach(a => { DB[a] = DB[a] || []; });
   DB.NormasInfo = DB.NormasInfo || {};
+  (DB.Auditorias5S || []).forEach(function(r){ if(!r.mes && r.data) r.mes = r.data; if(!r.data && r.mes) r.data = r.mes; });
 }
 /* ===== v11: gravação local primeiro (IndexedDB) + fila de sincronização ===== */
 const IDB = {
@@ -1930,6 +1931,9 @@ async function salvarForm(f){
       linha[k] = r.id; linha.arquivoNome = r.nome;
     }
     validar22(aba, linha);
+    if(aba === 'Auditorias5S'){
+      if(linha.mes && !linha.data){ linha.data = linha.mes; }
+    }
     if(aba === 'RotinaRegs'){
       const m = DB.RotinaModelos.find(x => x.id === linha.modeloId);
       if(!m) throw new Error('Escolha a rotina.');
