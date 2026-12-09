@@ -512,6 +512,7 @@ async function fluxoReal(){
     const o = OUT.q[0]; o.enviando = true;
     try{
       const ex = JSON.parse(JSON.stringify(o.extra)); remapTmp(ex);
+      if(ex.aba === 'Auditorias5S' && ex.linha && ex.linha.mes && !ex.linha.data) ex.linha.data = ex.linha.mes;
       if(o.acao === 'upload'){ const tmp = ex._tmp; delete ex._tmp; const r = await apiRaw('upload', ex); OUT.map[tmp] = r.id; }
       else await apiRaw(o.acao, ex);
       OUT.q.shift(); OUT.online = true;
@@ -520,6 +521,7 @@ async function fluxoReal(){
       if(e.rede){ OUT.online = false; break; }
       if(e.sessao) break;
       OUT.q.shift(); OUT.falhas.push({acao:o.acao, aba:o.extra.aba || '', resumo:resumoOp(o), erro:e.message, extra:o.extra, novo:o.novo, t:o.t});
+      toast('⚠ Falha ao sincronizar: ' + (o.extra.aba || '') + ' — ' + e.message, true);
     }
     persistir(); pintarSync();
   }
