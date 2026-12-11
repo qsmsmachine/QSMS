@@ -5066,6 +5066,33 @@ function ckImprimirFill(f){
     const d = {obra:$('#ck-obra').value, empresa:$('#ck-emp').value, data:$('#ck-data').value, ident:$('#ck-ident').value, oper:$('#ck-oper').value, km:$('#ck-km').value, res:$('#ck-res').value};
     fechar(); imprimirDoc(ckHTML(c, {res, d})); });
 }
+/* -- checklists inline na ficha da empresa -- */
+function ckEmpresa(eid){
+  var el = document.getElementById('ck-emp-' + eid);
+  if(!el) return;
+  if(!el.classList.contains('hidden')){ el.classList.add('hidden'); return; }
+  el.innerHTML = '<p class="vazio">Carregando modelos…</p>';
+  el.classList.remove('hidden');
+  var tipos = (DB.Maquinas || []).filter(function(m){ return m.empresaId === eid; }).map(function(m){ return m.tipo; });
+  var tiposSet = new Set(tipos);
+  dados22().then(function(D){
+    var lista = tiposSet.size ? D.ck.filter(function(c){ return tiposSet.has(c.k); }) : D.ck;
+    var gr = []; lista.forEach(function(c){ if(gr.indexOf(c.k) === -1) gr.push(c.k); });
+    if(!lista.length){ el.innerHTML = '<div class="card"><p class="vazio">Nenhum modelo de checklist corresponde aos tipos de máquinas registrados. Registre uma máquina ou veja todos os modelos na seção <b>Gestão → Modelos</b>.</p></div>'; return; }
+    var html = '<div class="nota">Modelos de checklist ' + (tiposSet.size ? 'filtrados pelos <b>' + tiposSet.size + ' tipo(s)</b> de equipamento desta empresa' : 'disponíveis (nenhuma máquina registrada — mostrando todos)') + '. Imprima em branco ou preencha na tela.</div>';
+    gr.forEach(function(g){
+      var itens = lista.filter(function(c){ return c.k === g; });
+      html += '<h3 style="margin-top:10px">' + esc(g) + '</h3><div class="card"><table class="crud"><thead><tr><th>Checklist</th><th>Base</th><th>Itens</th><th>Periodicidade</th><th></th></tr></thead><tbody>';
+      itens.forEach(function(c){
+        html += '<tr><td><b>' + esc(c.nome) + '</b></td><td>' + esc(c.ref) + '</td><td>' + c.g.reduce(function(s, x){ return s + x.i.length; }, 0) + '</td><td class="txt">' + esc(c.obs) + '</td>';
+        html += '<td><button class="btn sm" data-act="ck-imp" data-id="' + c.id + '">Imprimir</button> <button class="btn ghost sm" data-act="ck-fill" data-id="' + c.id + '">Preencher</button></td></tr>';
+      });
+      html += '</tbody></table></div>';
+    });
+    html += '<div style="margin-top:8px"><button class="btn ghost sm" data-act="msub-ir" data-s="chk">Ver todos os modelos</button></div>';
+    el.innerHTML = html;
+  });
+}
 /* ---------------- Permissão de trabalho (FM-023) ---------------- */
 const PT_TIPOS = ['Movimentação com uso de guinchos, plataformas', 'Manutenção civil', 'Gases, explosivos e/ou líquidos inflamáveis', 'Altura e/ou telhados, níveis elevados', 'Demolição e escavações', 'Eletricidade', 'Trabalho a quente', 'Local confinado (preencher PET)', 'Outro'];
 function ptTab(){
@@ -5286,8 +5313,9 @@ function maqSecao(e, pode){
   const linhas = l.map(m => { const s = maqSt(m), lv = m.laudoValidade && m.laudoValidade < hojeISO();
     return `<tr><td>${esc(m.tipo)}</td><td><b>${esc(m.identificacao)}</b><br><small>${esc(m.descricao)}</small></td><td>${esc(brData(m.checklistData)) || '—'}</td><td>${esc(brData(m.validade)) || '—'}</td><td>${chip(s, corMaq(s))}${m.resultado && m.resultado !== 'Liberado' ? ' ' + chip(m.resultado, 'warn') : ''}</td><td>${m.laudoValidade ? esc(brData(m.laudoValidade)) + (lv ? ' ' + chip('Vencido', 'bad') : '') : '—'}</td>
       <td>${m.arquivoId && EU.perfil !== 'leitor' ? `<button class="btn ghost sm" data-act="baixar" data-id="${esc(m.arquivoId)}">Arquivo</button> ` : ''}${pode ? `<button class="btn ghost sm" data-act="editar" data-aba="Maquinas" data-id="${esc(m.id)}">Editar</button> <button class="btn ghost sm" data-act="excluir" data-aba="Maquinas" data-id="${esc(m.id)}">Excluir</button>` : ''}</td></tr>`; }).join('');
-  return `<h2>Máquinas, veículos e equipamentos</h2><div class="toolbar">${pode ? `<button class="btn" data-act="novo" data-aba="Maquinas" data-ref="${esc(e.id)}">+ Registrar máquina / veículo</button>` : ''}<button class="btn ghost" data-act="msub-ir" data-s="chk">Ver modelos de checklist</button></div>
-    <div class="card">${l.length ? `<table class="crud"><thead><tr><th>Tipo</th><th>Identificação</th><th>Último checklist</th><th>Validade</th><th>Situação</th><th>Laudo</th><th></th></tr></thead><tbody>${linhas}</tbody></table>` : '<p class="vazio">Nenhuma máquina ou veículo registrado. Registre cada equipamento da empresa com a data do checklist; a validade é sugerida pelo tipo.</p>'}</div>`;
+  return `<h2>Máquinas, veículos e equipamentos</h2><div class="toolbar">${pode ? `<button class="btn" data-act="novo" data-aba="Maquinas" data-ref="${esc(e.id)}">+ Registrar máquina / veículo</button>` : ''}<button class="btn ghost" data-act="ck-empresa" data-eid="${esc(e.id)}">Ver modelos de checklist</button></div>
+    <div class="card">${l.length ? `<table class="crud"><thead><tr><th>Tipo</th><th>Identificação</th><th>Último checklist</th><th>Validade</th><th>Situação</th><th>Laudo</th><th></th></tr></thead><tbody>${linhas}</tbody></table>` : '<p class="vazio">Nenhuma máquina ou veículo registrado. Registre cada equipamento da empresa com a data do checklist; a validade é sugerida pelo tipo.</p>'}</div>
+    <div id="ck-emp-${esc(e.id)}" class="hidden"></div>`;
 }
 /* ---------------- PGR / PCMSO por obra ---------------- */
 const GHES = {
@@ -5433,6 +5461,7 @@ async function acao22(a, el){
   if(a === 'novo' && (d.aba === 'OcorrEmp' || d.aba === 'DocsRecebidos') && d.ref){ const e = empDe(d.ref); abrirForm(d.aba, null, {empresaId:d.ref, empresa:e ? e.nome : '', obra:e ? e.obra : ''}); return true; }
   if(a === 'novo' && d.aba === 'Programas' && d.obra){ abrirForm('Programas', null, {obra:d.obra}); return true; }
   switch(a){
+    case 'ck-empresa': ckEmpresa(d.eid); return true;
     case 'msub': MSUB = d.s; document.querySelectorAll('[data-act="msub"]').forEach(b => b.classList.toggle('ghost', b.dataset.s !== MSUB)); modPintar(); return true;
     case 'msub-ir': case 'ir-modelos': irModelos(d.s); return true;
     case 'pres-abrir': presAbrir(d.f); return true;
