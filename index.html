@@ -2522,8 +2522,8 @@ function baixarCSV(rows, nome){
 
 /* ================================ módulos ================================ */
 // tabelas de análise (somente leitura): o lançamento é feito na Vistoria de campo
-function tabAnalise(rows, heads, cel){
-  const nota = '<div class="nota">Esta tela é só para <b>análise</b>. Para lançar, use <b>Vistoria de campo</b>: o que for lançado lá, com o tipo certo, aparece aqui sozinho.' + (podeExcluirVist() ? ' Administrador e gerente também podem excluir.' : '') + '</div>';
+function tabAnalise(rows, heads, cel, semNota){
+  const nota = semNota ? '' : '<div class="nota">Esta tela é só para <b>análise</b>. Para lançar, use <b>Vistoria de campo</b>: o que for lançado lá, com o tipo certo, aparece aqui sozinho.' + (podeExcluirVist() ? ' Administrador e gerente também podem excluir.' : '') + '</div>';
   if(!rows.length) return nota + '<div class="card"><p class="vazio">Nada lançado ainda.</p></div>';
   return nota + `<div class="card"><table class="crud"><thead><tr>${heads.map(h => `<th>${h}</th>`).join('')}<th></th></tr></thead><tbody>${rows.map(r => `<tr>${cel(r).map(v => `<td>${v}</td>`).join('')}<td><button class="btn ghost sm" data-act="insp-det" data-l="${esc(r.lote)}">Abrir</button>${podeExcluirVist() ? ` <button class="btn ghost sm" data-act="insp-exc-v" data-id="${esc(r.id)}" style="color:#c62828">Excluir</button>` : ''}</td></tr>`).join('')}</tbody></table></div>`;
 }
@@ -2545,7 +2545,7 @@ function v5s(){
     ${kpi('Nota média geral', fmtP(geral), 'Média das avaliações', geral===null?'':clsP(geral))}
     ${kpi('Melhor obra', melhor ? fmtP(melhor[1]) : '—', melhor ? esc(melhor[0]) : '', melhor ? clsP(melhor[1]) : '')}
     ${kpi('Obra que precisa de atenção', pior ? fmtP(pior[1]) : '—', pior ? esc(pior[0]) : '', pior ? clsP(pior[1]) : '')}
-  </div>${tabAnalise(L.slice().sort((a,b) => b.data.localeCompare(a.data)), ['Mês','Obra','1S','2S','3S','4S','5S','Nota','Auditor'], a => [a.data.length<=7 ? esc(nomeMes(a.data)) : brData(a.data), esc(a.obra), a.seiri, a.seiton, a.seiso, a.seiketsu, a.shitsuke, chip(fmtP(nota5s(a)), clsP(nota5s(a))), esc(a.auditor)])}<h2>Lançar avaliação mensal</h2>` + vCrud('Auditorias5S');
+  </div>${tabAnalise(L.slice().sort((a,b) => b.data.localeCompare(a.data)), ['Mês','Obra','1S','2S','3S','4S','5S','Nota','Auditor'], a => [a.data.length<=7 ? esc(nomeMes(a.data)) : brData(a.data), esc(a.obra), a.seiri, a.seiton, a.seiso, a.seiketsu, a.shitsuke, chip(fmtP(nota5s(a)), clsP(nota5s(a))), esc(a.auditor)], true)}<h2>Lançar avaliação mensal</h2>` + vCrud('Auditorias5S');
 }
 function vDesv(){
   const L = desvios().filter(x => (!DVF.obra || x.obra === DVF.obra) && (!DVF.mes || String(x.data).slice(0,7) === DVF.mes));
