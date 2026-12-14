@@ -749,6 +749,10 @@ const STATUS_TERC = ['Aprovado','Aprovado com ressalva','Reprovado','Aguardando 
 const TIPOS_OCOR = ['Quase-acidente','Incidente','Acidente sem afastamento','Acidente com afastamento','Fatal'];
 const corTerc = s => s==='Aprovado'?'ok':s==='Aprovado com ressalva'?'warn':s==='Reprovado'?'bad':'info';
 const corOcor = t => t==='Quase-acidente'?'info':t==='Incidente'?'warn':t==='Acidente sem afastamento'?'warn':'bad';
+function gestorDaObra(ob){ if(ob.gestorId){ var f = DB.Funcionarios.find(function(x){ return x.id === ob.gestorId; }); if(f) return f.nome; } return ob.gestor || ''; }
+function obrasDoGestor(funcId){ return (DB.Obras || []).filter(function(o){ return o.gestorId === funcId && o.ativo !== 'Não'; }); }
+function obrasDoFunc(f){ var arr = []; if(f.obra) arr.push(f.obra); var ex = String(f.obrasExtra || '').split(/[;,]/).map(function(x){ return x.trim(); }).filter(Boolean); ex.forEach(function(o){ if(arr.indexOf(o) < 0) arr.push(o); }); return arr; }
+function funcPertenceObra(f, obra){ return obrasDoFunc(f).indexOf(obra) >= 0; }
 
 const MOD = {
   Indicadores: {
@@ -864,8 +868,8 @@ const MOD = {
   },
   Obras: {
     nome:'Obras', sing:'obra', soAdmin:1, semFiltro:1,
-    campos:[{k:'nome',l:'Nome da obra',t:'text',req:1}, {k:'ativo',l:'Ativa?',t:'select',opts:['Sim','Não'],req:1}, {k:'gestor',l:'Gestor da obra',t:'text'}, {k:'gestorEmail',l:'E-mail do gestor (recebe os relatórios de inspeção)',t:'text'}],
-    cols:['nome','ativo','gestor','gestorEmail'],
+    campos:[{k:'nome',l:'Nome da obra',t:'text',req:1}, {k:'ativo',l:'Ativa?',t:'select',opts:['Sim','Não'],req:1}, {k:'gestorId',l:'Gestor da obra (funcionário Machine)',t:'func'}, {k:'gestor',l:'Gestor (nome — preenchido auto se vincular acima)',t:'text'}, {k:'gestorEmail',l:'E-mail do gestor (recebe os relatórios de inspeção)',t:'text'}],
+    cols:['nome','ativo',{l:'Gestor',f:function(r){ return esc(gestorDaObra(r)); }},'gestorEmail'],
     ordem:(a,b) => a.nome.localeCompare(b.nome),
     padrao:() => ({ativo:'Sim'})
   },
@@ -1025,6 +1029,12 @@ function campoEspecial(c, v, row){
     const ops = (DB.Obras || []).filter(o => o.ativo !== 'Não').map(o => `<label class="chk"><input type="checkbox" name="obra_chk" value="${esc(o.nome)}" ${sel.indexOf(o.nome) >= 0 ? 'checked' : ''}> ${esc(o.nome)}</label>`).join('');
     return `<div class="wide foto"><span class="flab">${esc(c.l)}</span><div class="chkgrid">${ops}</div><p class="cont">Marque uma ou mais obras: o usuário só vê e lança nessas obras. Para o TST é obrigatório marcar. Sem nenhuma marcada = todas as obras (gestor e coordenador).</p></div>`;
   }
+  if(c.t === 'funcObras'){
+    const sel = String(v || '').split(/[;,]/).map(function(x){ return x.trim(); }).filter(Boolean);
+    var obraAtual = row ? (row.obra || '') : '';
+    const ops = (DB.Obras || []).filter(function(o){ return o.ativo !== 'Não' && o.nome !== obraAtual; }).map(function(o){ return '<label class="chk"><input type="checkbox" name="funcObra_chk" value="' + esc(o.nome) + '" ' + (sel.indexOf(o.nome) >= 0 ? 'checked' : '') + '> ' + esc(o.nome) + '</label>'; }).join('');
+    return '<div class="wide foto"><span class="flab">' + esc(c.l) + '</span><div class="chkgrid">' + ops + '</div><p class="cont">Marque as obras adicionais onde este colaborador atua (além da obra principal acima). Deixe vazio se atua em apenas uma.</p></div>';
+  }
   if(c.t === 'pessoa'){
     if(EU.perfil !== 'admin') return `<input type="hidden" name="${c.k}" value="${esc(v || EU.email)}">`;
     const ops = (DB.Equipe || []).filter(u => u.ativo === 'Sim').map(u => `<option value="${esc(u.email)}" ${(v || EU.email) === u.email ? 'selected' : ''}>${esc(u.nome)}${u.cargo ? ' (' + esc(u.cargo) + ')' : ''}</option>`).join('');
@@ -1103,6 +1113,7 @@ MOD.Funcionarios = {
   campos:[
     {k:'nome',l:'Nome completo',t:'text',req:1}, {k:'matricula',l:'Matrícula',t:'text'},
     {k:'funcao',l:'Função',t:'text'}, OBRA,
+    {k:'obrasExtra',l:'Obras adicionais (se atua em mais de uma)',t:'funcObras'},
     {k:'admissao',l:'Admissão',t:'date'},
     {k:'status',l:'Situação',t:'select',opts:['Ativo','Afastado','Férias','Desligado'],req:1},
     {k:'vinculo',l:'Vínculo',t:'select',opts:['CLT','PJ/MEI'],req:1},
@@ -1117,7 +1128,7 @@ MOD.Funcionarios = {
     {k:'obs',l:'Observações',t:'textarea'}
   ],
   cols:[
-    {l:'Nome', f:r => `<b>${esc(r.nome)}</b>`}, 'funcao', 'obra',
+    {l:'Nome', f:r => `<b>${esc(r.nome)}</b>`}, 'funcao', {l:'Obra(s)', f:function(r){ var o = obrasDoFunc(r); return esc(o[0] || '—') + (o.length > 1 ? '<br><small class="cont">+ ' + o.slice(1).map(function(x){ return esc(x); }).join(', ') + '</small>' : ''); }},
     {l:'Centro de custo', f:r => esc(r.centroCusto || '—')},
     {l:'Vínculo', f:r => chip(r.vinculo || 'CLT', r.vinculo === 'PJ/MEI' ? 'info' : '')},
     {l:'Situação', f:r => chip(r.status, r.status === 'Ativo' ? 'ok' : r.status === 'Desligado' ? '' : 'warn')},
@@ -1314,7 +1325,7 @@ function resumoFunc(f){
 }
 function funcFiltrados(){
   const q = sem(FF.q);
-  return DB.Funcionarios.filter(f => (!FF.obra || f.obra === FF.obra) && (!FF.cc || f.centroCusto === FF.cc) && (!FF.st || f.status === FF.st) && (!FF.vinc || (f.vinculo || 'CLT') === FF.vinc) && (!FF.aso || asoSt(f) === FF.aso)
+  return DB.Funcionarios.filter(f => (!FF.obra || funcPertenceObra(f, FF.obra)) && (!FF.cc || f.centroCusto === FF.cc) && (!FF.st || f.status === FF.st) && (!FF.vinc || (f.vinculo || 'CLT') === FF.vinc) && (!FF.aso || asoSt(f) === FF.aso)
     && (!q || sem([f.nome, f.funcao, f.matricula].join(' ')).includes(q))).sort((a, b) => a.nome.localeCompare(b.nome));
 }
 function fBarra(nFilt){
@@ -1333,7 +1344,8 @@ function funcTabela(){
   const vis = l.slice(0, 400), todos = vis.every(f => FSEL.has(f.id));
   return fBarra(l.length) + `<table class="crud"><thead><tr>${pode ? `<th><input type="checkbox" data-fselall ${todos ? 'checked' : ''} title="Marcar todos desta lista"></th>` : ''}<th>Nome</th><th>Função</th><th>Obra</th><th>Centro de custo</th><th>Vínculo</th><th>Situação</th><th>ASO</th><th>Treinamentos</th><th>Documentos</th><th>Ficha de EPI</th><th></th></tr></thead><tbody>${vis.map(f => {
     const r = resumoFunc(f), s = asoSt(f);
-    return `<tr>${pode ? `<td><input type="checkbox" data-fsel="${esc(f.id)}" ${FSEL.has(f.id) ? 'checked' : ''}></td>` : ''}<td><b>${esc(f.nome)}</b></td><td>${esc(f.funcao)}</td><td>${esc(f.obra)}</td><td>${esc(f.centroCusto || '—')}</td><td>${chip(f.vinculo || 'CLT', f.vinculo === 'PJ/MEI' ? 'info' : '')}</td><td>${chip(f.status, f.status === 'Ativo' ? 'ok' : f.status === 'Desligado' ? '' : 'warn')}</td>
+    var _ob = obrasDoFunc(f);
+    return `<tr>${pode ? `<td><input type="checkbox" data-fsel="${esc(f.id)}" ${FSEL.has(f.id) ? 'checked' : ''}></td>` : ''}<td><b>${esc(f.nome)}</b></td><td>${esc(f.funcao)}</td><td>${esc(f.obra)}${_ob.length > 1 ? '<br><small class="cont">+ ' + _ob.slice(1).map(function(x){ return esc(x); }).join(', ') + '</small>' : ''}</td><td>${esc(f.centroCusto || '—')}</td><td>${chip(f.vinculo || 'CLT', f.vinculo === 'PJ/MEI' ? 'info' : '')}</td><td>${chip(f.status, f.status === 'Ativo' ? 'ok' : f.status === 'Desligado' ? '' : 'warn')}</td>
     <td>${chip(s, corAso(s))}${f.asoVenc ? '<br><small>' + esc(brData(f.asoVenc)) + '</small>' : ''}</td>
     <td>${r.trV ? chip(r.trV + ' vencido(s)', 'bad') : r.trA ? chip(r.trA + ' a vencer', 'warn') : r.tr.length ? chip(r.tr.length + ' em dia', 'ok') : '—'}</td>
     <td>${chip(r.docOk + '/' + r.docTot, r.docOk === r.docTot ? 'ok' : r.docOk ? 'warn' : '')}</td>
@@ -1387,7 +1399,7 @@ function vFicha(){
     <td>${pode ? `<button class="btn ghost sm" data-act="editar" data-aba="EPIs" data-id="${esc(e.id)}">Editar</button> <button class="btn ghost sm" data-act="excluir" data-aba="EPIs" data-id="${esc(e.id)}">Excluir</button>` : ''}</td></tr>`).join('');
   return `<a class="back" data-act="ficha-voltar" style="cursor:pointer">← Voltar à lista</a>
   <h2 style="margin-top:4px;font-size:1.3rem;text-transform:none;letter-spacing:0;border:0">${esc(f.nome)}</h2>
-  <p class="cont" style="margin:0 0 12px">${esc(f.funcao || 'Função não informada')} • ${esc(f.obra || 'Sem obra')}${f.centroCusto ? ' • C.Custo: ' + esc(f.centroCusto) : ''} • Matrícula ${esc(f.matricula || '—')} • Admissão ${esc(brData(f.admissao) || '—')} • ${chip(f.status, f.status === 'Ativo' ? 'ok' : 'warn')} ${chip(f.vinculo || 'CLT', f.vinculo === 'PJ/MEI' ? 'info' : '')}${f.tamanhos ? ' • ' + esc(f.tamanhos) : ''}</p>
+  <p class="cont" style="margin:0 0 12px">${esc(f.funcao || 'Função não informada')} • ${obrasDoFunc(f).map(function(x){ return esc(x); }).join(', ') || 'Sem obra'}${f.centroCusto ? ' • C.Custo: ' + esc(f.centroCusto) : ''} • Matrícula ${esc(f.matricula || '—')} • Admissão ${esc(brData(f.admissao) || '—')} • ${chip(f.status, f.status === 'Ativo' ? 'ok' : 'warn')} ${chip(f.vinculo || 'CLT', f.vinculo === 'PJ/MEI' ? 'info' : '')}${f.tamanhos ? ' • ' + esc(f.tamanhos) : ''}${obrasDoGestor(f.id).length ? ' • ' + chip('Gestor de ' + obrasDoGestor(f.id).map(function(o){ return o.nome; }).join(', '), 'info') : ''}</p>
   <div class="toolbar">${pode ? `<button class="btn" data-act="treino-abrir" data-id="${esc(f.id)}">Aplicar treinamentos e gerar certificados</button><button class="btn" data-act="os-abrir" data-id="${esc(f.id)}">Gerar Ordem de Serviço</button><button class="btn ghost" data-act="editar" data-aba="Funcionarios" data-id="${esc(f.id)}">Editar cadastro</button>` : ''}</div>
   <div class="grid">
     ${kpi('ASO', aso, f.asoVenc ? 'Vence em ' + brData(f.asoVenc) : 'Informe a data no cadastro', corAso(aso))}
@@ -1397,6 +1409,7 @@ function vFicha(){
     ${kpi('Pontos de segurança', (saldo > 0 ? '+' : '') + saldo, regs.length + ' registro(s)', saldo > 0 ? 'ok' : saldo < 0 ? 'bad' : '')}
     ${kpi('Ocorrências', oc.length, 'Como envolvido', oc.length ? 'warn' : 'ok')}
   </div>
+  ${obrasDoGestor(f.id).length ? '<h2>Obras sob gestão</h2><div class="grid cards">' + obrasDoGestor(f.id).map(function(og){ var als = alertasObra(og.nome); return '<div class="card" style="cursor:pointer" data-act="obra-abrir" data-o="' + esc(og.nome) + '"><h3 style="margin:0 0 4px">' + esc(og.nome) + '</h3>' + (als.length ? '<div class="chips">' + als.map(function(a){ return chip(a.txt, a.cls); }).join('') + '</div>' : '<div class="chips">' + chip('Tudo em dia', 'ok') + '</div>') + '</div>'; }).join('') + '</div>' : ''}
   <h2>ASO e treinamentos aplicados</h2>
   <div class="card"><p class="cont" style="margin:0 0 8px"><b>ASO:</b> ${f.asoData ? 'realizado em ' + esc(brData(f.asoData)) + ', ' : ''}${f.asoVenc ? 'vence em ' + esc(brData(f.asoVenc)) : 'sem data de vencimento (informe em Editar cadastro)'} ${chip(aso, corAso(aso))}</p>
     ${tr.length ? `<table class="crud"><thead><tr><th>Treinamento</th><th>Realizado em</th><th>Vencimento</th><th>Carga horária</th><th>Situação</th><th></th></tr></thead><tbody>${trLin}</tbody></table>` : '<p class="vazio">Nenhum treinamento lançado. Use "Aplicar treinamentos e gerar certificados".</p>'}</div>
@@ -1933,6 +1946,14 @@ async function salvarForm(f){
       linha[k] = r.id; linha.arquivoNome = r.nome;
     }
     validar22(aba, linha);
+    if(aba === 'Obras' && linha.gestorId){
+      var gf = DB.Funcionarios.find(function(x){ return x.id === linha.gestorId; });
+      if(gf){ linha.gestor = gf.nome; }
+    }
+    if(aba === 'Funcionarios'){
+      linha.obrasExtra = [...f.querySelectorAll('input[name="funcObra_chk"]:checked')].map(function(i){ return i.value; }).join('; ');
+      delete linha.funcObra_chk;
+    }
     if(aba === 'Auditorias5S'){
       if(linha.mes && !linha.data){ linha.data = linha.mes; }
     }
@@ -5360,7 +5381,7 @@ function anexoAbrir(obra){
     <div class="fgrid"><label><span>Obra</span><select id="ax-obra" data-ax="obra">${obs.map(o => `<option ${o === ob ? 'selected' : ''}>${esc(o)}</option>`).join('')}</select></label>
     <label><span>Programa-base</span><select id="ax-base">${BASES.map(b => `<option>${esc(b[0])}</option>`).join('')}</select></label>
     <label class="wide"><span>Endereço da obra</span><input id="ax-end"></label><label><span>Início</span><input type="date" id="ax-ini"></label><label><span>Término previsto</span><input type="date" id="ax-fim"></label>
-    <label><span>Responsável pela obra</span><input id="ax-resp" value="${esc(((DB.Obras || []).find(o => o.nome === ob) || {}).gestor || '')}"></label><label><span>Médico coordenador</span><input id="ax-med" value="Dr. Cornélio Alvarino — CRM 1824/ES"></label>
+    <label><span>Responsável pela obra</span><input id="ax-resp" value="${esc(gestorDaObra((DB.Obras || []).find(o => o.nome === ob) || {}))}"></label><label><span>Médico coordenador</span><input id="ax-med" value="Dr. Cornélio Alvarino — CRM 1824/ES"></label>
     <label class="wide"><span>Riscos e medidas específicos desta obra (ex.: galpão com cobertura metálica, içamentos, solda em campo)</span><textarea id="ax-risc" rows="3"></textarea></label></div>
     <div id="ax-funcs"></div><div class="acts"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button class="btn" type="submit">Gerar anexo</button></div></form></div>`; $('#modal').classList.remove('hidden'); axFuncs();
 }
@@ -6728,7 +6749,7 @@ function vObras(){
     const g = (DB.Obras || []).find(x => x.nome === o) || {};
     return `<div class="card obra-card" data-act="obra-abrir" data-o="${esc(o)}" style="cursor:pointer">
       <h3 style="margin:0 0 4px">${esc(o)}</h3>
-      <p class="cont" style="margin:0 0 8px">${g.gestor ? 'Gestor: ' + esc(g.gestor) : 'Sem gestor definido'}${g.escopo ? ' • ' + esc(String(g.escopo).slice(0, 70)) : ''}</p>
+      <p class="cont" style="margin:0 0 8px">${gestorDaObra(g) ? 'Gestor: ' + esc(gestorDaObra(g)) : 'Sem gestor definido'}${g.escopo ? ' • ' + esc(String(g.escopo).slice(0, 70)) : ''}</p>
       <div class="chips">${tc.total ? chip(tc.total + ' terceiro(s)', 'info') : ''}${als.length ? als.map(a => chipObra(o, a)).join('') : chip('Tudo em dia', 'ok')}</div></div>`;
   }).join('');
   return `<div class="nota">Abra uma obra para fazer a <b>vistoria interna da Machine</b>, registrar <b>acompanhamentos</b>, <b>fotos</b>, <b>extintores</b> e <b>apontamentos ao gestor</b>, e ver num lugar só os <b>terceiros</b>, <b>campanhas</b> e <b>documentos</b> daquela obra. Use <b>Corporativo</b> para os Funcionários Machine e o que não é de uma obra.</div>
@@ -6755,6 +6776,9 @@ function alertasObra(o){
   if(tv.empPend) out.push({txt:tv.empPend + ' empresa(s) com documentação incompleta', cls:'warn', tab:'terc'});
   const trV = (DB.Treinamentos || []).filter(x => x.obra === o && trSt(x) === 'Vencido').length;
   if(trV) out.push({txt:trV + ' treinamento(s)/ASO vencido(s)', cls:'bad', tab:'terc'});
+  var fOb = (DB.Funcionarios || []).filter(function(x){ return x.status === 'Ativo' && funcPertenceObra(x, o); });
+  var fAso = fOb.filter(function(x){ return asoSt(x) === 'Vencido'; }).length;
+  if(fAso) out.push({txt:fAso + ' funcionário(s) Machine com ASO vencido', cls:'bad', tab:'func'});
   const atras = desvios().filter(d => d.obra === o && d.status !== 'Concluído').filter(atrasado).length;
   if(atras) out.push({txt:atras + ' ação(ões) 5W2H com prazo vencido', cls:'bad', tab:'vist'});
   const pV = (DB.Pendencias || []).filter(x => x.obra === o && pendVenc(x)).length;
@@ -6786,7 +6810,8 @@ function obResumo(o){
   const libV = libs.filter(x => x.status === 'Vigente' || (!x.prazo || x.prazo >= hojeISO())).length;
   const als = alertasObra(o);
   const g = (DB.Obras || []).find(x => x.nome === o) || {};
-  return `${g.escopo || g.endereco || g.gestor ? `<div class="card" style="margin-bottom:14px"><p style="margin:0">${g.gestor ? '<b>Gestor:</b> ' + esc(g.gestor) + (g.gestorEmail ? ' (' + esc(g.gestorEmail) + ')' : '') + '<br>' : ''}${g.escopo ? '<b>Escopo:</b> ' + esc(g.escopo) + '<br>' : ''}${g.endereco ? '<b>Endereço:</b> ' + esc(g.endereco) : ''}</p></div>` : ''}
+  var gn = gestorDaObra(g), gLink = g.gestorId ? '<a href="#" data-act="ficha" data-id="' + esc(g.gestorId) + '" style="text-decoration:underline">' + esc(gn) + '</a>' : esc(gn);
+  return `${g.escopo || g.endereco || gn ? `<div class="card" style="margin-bottom:14px"><p style="margin:0">${gn ? '<b>Gestor:</b> ' + gLink + (g.gestorEmail ? ' (' + esc(g.gestorEmail) + ')' : '') + '<br>' : ''}${g.escopo ? '<b>Escopo:</b> ' + esc(g.escopo) + '<br>' : ''}${g.endereco ? '<b>Endereço:</b> ' + esc(g.endereco) : ''}</p></div>` : ''}
     <div class="topo-s" style="margin-bottom:14px"><h4>O que falta nesta obra (${als.length})</h4>${als.length ? `<div class="avisos">${als.map(a => `<div class="alert ${a.cls} lk-alert" data-act="obra-tab" data-t="${a.tab}">${esc(a.txt)} <span class="lk-go">abrir ›</span></div>`).join('')}</div>` : '<div class="alert good">✔ Nenhuma pendência registrada nesta obra.</div>'}</div>
     <h3>Indicadores do mês (${esc(nomeMes(mes))})</h3>
     <div class="grid" style="margin-bottom:14px">
