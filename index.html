@@ -6711,7 +6711,7 @@ async function docmReprovar(id){
 }
 
 function carregarImgs(sel){ document.querySelectorAll(sel + ' [data-fid]').forEach(async el => { if(el.dataset.carregou) return; el.dataset.carregou = '1'; try{ const r = await obterArq(el.dataset.fid); el.innerHTML = `<img src="${dUrl(r)}" alt="Foto">`; }catch(e){ el.textContent = 'Foto indisponível'; } }); }
-const OB_TABS = [['resumo','Resumo'],['sit','Acompanhamentos'],['vist','Vistoria'],['terc','Terceiros'],['fotos','Fotos'],['ext','Extintores'],['camp','Campanhas'],['docs','Documentos'],['apont','Apontamentos ao gestor']];
+const OB_TABS = [['resumo','Resumo'],['sit','Acompanhamentos'],['vist','Vistoria'],['terc','Terceiros'],['func','Funcionários'],['fotos','Fotos'],['ext','Extintores'],['camp','Campanhas'],['docs','Documentos'],['apont','Apontamentos ao gestor']];
 function vObras(){
   if(OBV.obra && ((!ehCorp(OBV.obra) && obrasNomes().indexOf(OBV.obra) < 0) || !podeVerObra(OBV.obra))) OBV.obra = null;   // não abre obra sem permissão
   if(OBV.obra) return vObraFicha(OBV.obra);
@@ -6737,7 +6737,7 @@ function vObras(){
 function vObraFicha(o){
   const corp = ehCorp(o);
   const C = {resumo:obResumo, sit:obSit, vist:obVist, fotos:obFotos, ext:obExt, terc:obTercFull, camp:obCamp, docs:obDocs, apont:obApont, func:obFunc};
-  const tabs = corp ? [['sit','Acompanhamentos'],['terc','Terceiros'],['docs','Documentos'],['fotos','Fotos'],['apont','Apontamentos ao gestor']] : OB_TABS;
+  const tabs = corp ? [['func','Funcionários'],['sit','Acompanhamentos'],['terc','Terceiros'],['docs','Documentos'],['fotos','Fotos'],['apont','Apontamentos ao gestor']] : OB_TABS;
   let tab = OBV.tab; if(!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
   const pode = EU.perfil !== 'leitor';
   return `<div class="toolbar" style="align-items:center"><button class="btn ghost" data-act="obra-voltar">◀ Obras</button><h2 style="margin:0">${corp ? '🏢 Corporativo / Geral' : esc(o)}</h2></div>
@@ -6814,7 +6814,7 @@ function obResumo(o){
 }
 function obVist(o){ IF.obra = o; return `<div class="obra-embed">${vInsp()}</div>`; }
 function obTercFull(o){ TF.obra = o; F.obra = o; return `<div class="obra-embed">${vTerc()}</div>`; }
-function obFunc(o){ return vFunc(); }   // Funcionários Machine são corporativos (não escopados por obra); o filtro de obra fica visível
+function obFunc(o){ FF.obra = ehCorp(o) ? '' : o; return vFunc(); }   // pré-filtra pela obra; Corporativo mostra todos
 function obFotos(o){
   const pode = podeMod('ObraFotos');
   // Fotos próprias da aba
