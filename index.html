@@ -3325,6 +3325,7 @@ MOD.Empresas = {
     {k:'contratoNum',l:'Nº do contrato',t:'text'}, {k:'contratoInicio',l:'Início do contrato',t:'date'}, {k:'contratoFim',l:'Fim do contrato',t:'date'},
     {k:'aditivo',l:'Aditivo de contrato?',t:'select',opts:['Não','Sim'],soPerf:['contratos','admin']}, {k:'aditivoData',l:'Data do aditivo',t:'date',soPerf:['contratos','admin']}, {k:'aditivoObs',l:'Detalhes do aditivo',t:'textarea',soPerf:['contratos','admin']},
     {k:'contratoEncerrado',l:'Contrato encerrado antecipadamente?',t:'select',opts:['Não','Sim'],soPerf:['contratos','admin']}, {k:'encerramentoData',l:'Data do encerramento antecipado',t:'date',soPerf:['contratos','admin']}, {k:'encerramentoJust',l:'Justificativa do encerramento',t:'textarea',soPerf:['contratos','admin']},
+    {k:'prazoEnvio',l:'Prazo para envio de documentação (portal)',t:'date'},
     {k:'obs',l:'Observações',t:'textarea'},
     {k:'notasInternas',l:'Notas internas',t:'hidden'}
   ],
@@ -5200,6 +5201,11 @@ function alertasSistema(obras, mes){
   }
   const nmud = (DB.Normas || []).filter(n => n.mudou && n.mudou !== 'Página').length;
   if(nmud){ const id='norm'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`${nmud} norma(s)/lei(s) com atualização detectada. Veja em <b>Normas e legislação</b>.`, '', NORM, id)); }
+  /* alertas do portal: novos envios e prazos vencidos */
+  const pn = portalNotificacoes();
+  if(pn.envios.length){ const id='pt-envios'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`📩 ${pn.envios.reduce(function(s,x){return s+x.qtd;},0)} documento(s) enviado(s) pelo portal aguardando conferência.`, 'info', 'data-act="tsub" data-s="portal"', id)); }
+  if(pn.atrasadas.length){ const id='pt-atraso'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`⏰ ${pn.atrasadas.length} empresa(s) não enviou(aram) a documentação no prazo.`, 'bad', 'data-v="terc"', id)); }
+  if(pn.vencendo.length){ const id='pt-venc7'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`⚠ ${pn.vencendo.length} empresa(s) com prazo de envio vencendo nos próximos 7 dias.`, 'warn', 'data-v="terc"', id)); }
   al._ids = ids;
   return al;
 }
@@ -5279,7 +5285,10 @@ function topoHTML(){
   if(!perfilMinimo && EU.cargo && meus.length) head += tag('Rotina ' + meus.filter(x => x.ok).length + '/' + meus.length, pendMeus.length ? 'warn' : 'ok');
   if(atr.length) head += tag(atr.length + ' atrasada(s)', 'bad');
   const nPortal = podeEditar() ? portalFila().length : 0;
-  if(!isContr && nPortal) head += tag(nPortal + ' doc. do portal a conferir (Terceiros)', 'warn');
+  const pNot = portalNotificacoes();
+  if(!isContr && nPortal) head += tag(nPortal + ' doc. do portal a conferir', 'warn', 'data-act="tsub" data-s="portal"');
+  if(pNot.atrasadas.length) head += tag(pNot.atrasadas.length + ' empresa(s) atrasada(s) no portal', 'bad', 'data-v="terc"');
+  if(pNot.vencendo.length) head += tag(pNot.vencendo.length + ' prazo(s) vencendo em 7 dias', 'warn', 'data-v="terc"');
   if(isDocM){
     if(_dmEnv) head += tag(_dmEnv + ' doc. enviado(s) p/ analisar', 'warn');
     if(_dmPend) head += tag(_dmPend + ' doc. pendente(s) de envio', 'bad');
@@ -5306,6 +5315,38 @@ function topoHTML(){
   if(!aberto) return `<div class="topo ${nivel}">${head}${fbar}</div>`;
   let corpo = '';
   if(alSis.length) corpo += `<div class="topo-s"><h4>Alertas do sistema (${alSis.length}) <button class="btn ghost sm" data-act="disp-todos" style="margin-left:8px;font-size:11px">Dispensar todos por hoje</button></h4><div class="avisos">${alSis.join('')}</div></div>`;
+  /* seção de notificações do portal */
+  if(pNot.envios.length || pNot.atrasadas.length || pNot.vencendo.length){
+    corpo += '<div class="topo-s"><h4>📩 Portal de documentos</h4>';
+    if(pNot.envios.length){
+      corpo += '<p style="font-size:.82rem;margin:4px 0"><b>Novos envios aguardando conferência:</b></p><ul class="vl">';
+      pNot.envios.forEach(function(x){ corpo += '<li class="info"><button class="lk" data-act="tsub" data-s="portal"><b>' + esc(x.nome) + '</b> (' + esc(x.obra) + ') — ' + x.qtd + ' doc(s), último em ' + esc(x.ultimo) + '</button></li>'; });
+      corpo += '</ul>';
+    }
+    if(pNot.atrasadas.length){
+      corpo += '<p style="font-size:.82rem;margin:8px 0 4px"><b>Empresas com prazo vencido:</b> <button class="btn ghost sm" data-act="portal-cobrar-todas" style="font-size:11px">📧 Cobrar todas por e-mail</button></p><ul class="vl">';
+      pNot.atrasadas.forEach(function(x){
+        var emp = empDe(x.empresaId);
+        var temEmail = emp && emp.email;
+        corpo += '<li class="bad"><button class="lk" data-act="terc-ficha" data-t="emp" data-id="' + esc(x.empresaId) + '"><b>' + esc(x.nome) + '</b> (' + esc(x.obra) + ') — ' + x.diasAtraso + ' dia(s) de atraso</button>';
+        if(temEmail) corpo += ' <button class="btn ghost sm" data-act="portal-cobrar" data-id="' + esc(x.empresaId) + '" style="font-size:11px">📧 Cobrar</button>';
+        corpo += '</li>';
+      });
+      corpo += '</ul>';
+    }
+    if(pNot.vencendo.length){
+      corpo += '<p style="font-size:.82rem;margin:8px 0 4px"><b>Prazos vencendo nos próximos 7 dias:</b></p><ul class="vl">';
+      pNot.vencendo.forEach(function(x){
+        var emp = empDe(x.empresaId);
+        var temEmail = emp && emp.email;
+        corpo += '<li class="warn"><button class="lk" data-act="terc-ficha" data-t="emp" data-id="' + esc(x.empresaId) + '"><b>' + esc(x.nome) + '</b> (' + esc(x.obra) + ') — ' + (x.diasRestantes === 0 ? 'HOJE' : x.diasRestantes + ' dia(s)') + '</button>';
+        if(temEmail) corpo += ' <button class="btn ghost sm" data-act="portal-cobrar" data-id="' + esc(x.empresaId) + '" style="font-size:11px">📧 Lembrar</button>';
+        corpo += '</li>';
+      });
+      corpo += '</ul>';
+    }
+    corpo += '</div>';
+  }
   if(isDocM){
     if(_dmEnv || _dmPend || _dmRep){
       corpo += `<div class="topo-s"><h4>📋 Documentação mensal</h4><ul class="vl">`;
@@ -6083,6 +6124,54 @@ function portalFila(){
   (DB.TercDocs || []).forEach(d => { if(d.origem === 'Portal' && d.conferido === 'Não'){ const t = DB.Terceiros.find(x => x.id === d.trabId), e = t && empDe(t.empresaId); if(t) out.push({aba:'TercDocs', d, e:e || {nome:t.empresa, obra:t.obra}, t}); } });
   return out.sort((a, b) => (a.d.status === 'Aguardando' ? 0 : 1) - (b.d.status === 'Aguardando' ? 0 : 1) || String(a.d.enviadoEm).localeCompare(String(b.d.enviadoEm)));
 }
+/* ---------- notificações do portal: novos envios + prazos vencidos ---------- */
+function portalNotificacoes(){
+  var hoje = hojeISO();
+  var obras = selObras();
+  /* 1) Empresas que enviaram docs via portal (ainda não conferidos) */
+  var fila = portalFila();
+  var porEmpresa = {};
+  fila.forEach(function(x){
+    var eid = x.e && x.e.id ? x.e.id : '';
+    if(!eid) return;
+    if(!porEmpresa[eid]) porEmpresa[eid] = {e:x.e, qtd:0, ultimo:''};
+    porEmpresa[eid].qtd++;
+    var dt = String(x.d.enviadoEm || '');
+    if(dt > porEmpresa[eid].ultimo) porEmpresa[eid].ultimo = dt;
+  });
+  var envios = [];
+  Object.keys(porEmpresa).forEach(function(eid){
+    var r = porEmpresa[eid];
+    envios.push({empresaId:eid, nome:r.e.nome, obra:r.e.obra || '', qtd:r.qtd, ultimo:r.ultimo});
+  });
+  envios.sort(function(a, b){ return b.ultimo.localeCompare(a.ultimo); });
+  /* 2) Empresas com prazo vencido que não enviaram tudo */
+  var atrasadas = [];
+  (DB.Empresas || []).forEach(function(e){
+    if(e.status !== 'Ativa') return;
+    if(!e.prazoEnvio) return;
+    if(obras.indexOf(e.obra) < 0) return;
+    if(e.prazoEnvio >= hoje) return; /* prazo ainda não venceu */
+    /* empresa que já deu OK final não está atrasada */
+    if(e.portalOk === 'Sim') return;
+    /* verificar se tem doc pendente: se não tem portalOk e prazo passou → atrasada */
+    var diasAtraso = diasEntre(e.prazoEnvio, hoje);
+    atrasadas.push({empresaId:e.id, nome:e.nome, obra:e.obra, prazo:e.prazoEnvio, diasAtraso:diasAtraso});
+  });
+  atrasadas.sort(function(a, b){ return a.prazo.localeCompare(b.prazo); });
+  /* 3) Empresas com prazo vencendo em 7 dias */
+  var vencendo = [];
+  (DB.Empresas || []).forEach(function(e){
+    if(e.status !== 'Ativa') return;
+    if(!e.prazoEnvio) return;
+    if(obras.indexOf(e.obra) < 0) return;
+    if(e.portalOk === 'Sim') return;
+    var d = diasEntre(hoje, e.prazoEnvio);
+    if(d >= 0 && d <= 7) vencendo.push({empresaId:e.id, nome:e.nome, obra:e.obra, prazo:e.prazoEnvio, diasRestantes:d});
+  });
+  vencendo.sort(function(a, b){ return a.prazo.localeCompare(b.prazo); });
+  return {envios:envios, atrasadas:atrasadas, vencendo:vencendo};
+}
 function vPortalFila(){
   const lAll = portalFila(), pode = podeMod('TercDocs');
   const l = TF.obra ? lAll.filter(x => x.e && x.e.obra === TF.obra) : lAll;
@@ -6098,8 +6187,17 @@ function portalCard(e){
   if(!podeMod('Empresas')) return '';
   if(PLINKS === null){ portalLinks(); return '<h2>Portal da empresa</h2><div class="card"><p class="cont">Carregando…</p></div>'; }
   const l = PLINKS[e.id], u = l ? urlPortal(l.token) : '', nf = portalFila().filter(x => x.e && x.e.id === e.id).length;
+  var prazoChip = '';
+  if(e.prazoEnvio){
+    var dp = diasEntre(hojeISO(), e.prazoEnvio);
+    if(e.portalOk === 'Sim') prazoChip = chip('Prazo ' + brData(e.prazoEnvio) + ' — OK final dado', 'ok');
+    else if(dp < 0) prazoChip = chip('Prazo vencido em ' + brData(e.prazoEnvio) + ' (' + Math.abs(dp) + ' dia(s) de atraso)', 'bad');
+    else if(dp === 0) prazoChip = chip('Prazo vence HOJE', 'bad');
+    else if(dp <= 7) prazoChip = chip('Prazo em ' + dp + ' dia(s) (' + brData(e.prazoEnvio) + ')', 'warn');
+    else prazoChip = chip('Prazo: ' + brData(e.prazoEnvio), 'ok');
+  }
   return `<h2>Portal da empresa (envio de documentos pelo terceiro)</h2><div class="card">
-    <p class="cont" style="margin-top:0">${e.portalOk === 'Sim' ? chip('OK final dado em ' + esc(String(e.portalOkEm).slice(0, 10).split('-').reverse().join('/')), 'ok') : chip('Sem OK final', 'warn')} ${nf ? chip(nf + ' documento(s) a conferir', 'info') : ''} ${l ? chip('Link ativo até ' + brData(l.expira), 'ok') : chip('Sem link ativo', '')}</p>
+    <p class="cont" style="margin-top:0">${e.portalOk === 'Sim' ? chip('OK final dado em ' + esc(String(e.portalOkEm).slice(0, 10).split('-').reverse().join('/')), 'ok') : chip('Sem OK final', 'warn')} ${nf ? chip(nf + ' documento(s) a conferir', 'info') : ''} ${l ? chip('Link ativo até ' + brData(l.expira), 'ok') : chip('Sem link ativo', '')} ${prazoChip}</p>
     <div class="fgrid"><label class="wide"><span>E-mail da empresa (recebe o convite, as pendências e o "tudo ok")</span><input id="pt-email" type="email" value="${esc(e.email || '')}" placeholder="contato@empresa.com.br"></label>
     ${l ? `<label class="wide"><span>Link exclusivo desta empresa</span><input id="pt-url" readonly value="${esc(u)}"></label>` : ''}</div>
     <div class="toolbar" style="margin:10px 0 0"><button class="btn" data-act="portal-criar" data-id="${esc(e.id)}">${l ? 'Salvar e-mail e renovar o link' : 'Gerar link do portal'}</button>
@@ -6134,6 +6232,12 @@ async function acao23(a, el){
     case 'portal-revogar': { if(!confirm('Cancelar o link desta empresa? Ela não conseguirá mais enviar documentos até você gerar outro.')) return true; await api('portalRevogar', {empresaId:d.id}); PLINKS = null; render(); toast('Link cancelado'); return true; }
     case 'portal-aviso': { const l = PLINKS && PLINKS[d.id]; if(!l){ toast('Gere o link do portal primeiro.', true); return true; } const e = empDe(d.id); if(!e.email){ toast('Informe o e-mail da empresa e clique em "Salvar e-mail e renovar o link".', true); return true; }
       if(!confirm('Enviar e-mail para ' + e.email + '?')) return true; await api('portalAviso', {empresaId:d.id, tipo:d.t === 'convite' ? 'convite' : 'pend', url:urlPortal(l.token)}); toast('E-mail enviado para ' + e.email); return true; }
+    case 'portal-cobrar': { await portalLinks(true); const l = PLINKS && PLINKS[d.id]; const e = empDe(d.id); if(!e){ toast('Empresa não encontrada', true); return true; } if(!e.email){ toast('Empresa sem e-mail cadastrado. Abra a ficha e cadastre o e-mail.', true); return true; } if(!l){ toast('Empresa sem link do portal ativo. Abra a ficha e gere o link.', true); return true; }
+      if(!confirm('Enviar cobrança de documentação para ' + e.email + '?')) return true; await api('portalAviso', {empresaId:d.id, tipo:'pend', url:urlPortal(l.token)}); toast('Cobrança enviada para ' + e.email); return true; }
+    case 'portal-cobrar-todas': { await portalLinks(true); var pn2 = portalNotificacoes(); var comEmail = pn2.atrasadas.filter(function(x){ var emp = empDe(x.empresaId); return emp && emp.email && PLINKS && PLINKS[x.empresaId]; }); if(!comEmail.length){ toast('Nenhuma empresa atrasada com e-mail e link ativo.', true); return true; }
+      if(!confirm('Enviar cobrança por e-mail para ' + comEmail.length + ' empresa(s) com prazo vencido?')) return true;
+      var ok2 = 0, err2 = 0; for(var ci = 0; ci < comEmail.length; ci++){ try{ var ce = comEmail[ci]; await api('portalAviso', {empresaId:ce.empresaId, tipo:'pend', url:urlPortal(PLINKS[ce.empresaId].token)}); ok2++; }catch(ex){ err2++; } }
+      toast(ok2 + ' cobrança(s) enviada(s)' + (err2 ? ', ' + err2 + ' falha(s)' : '')); return true; }
     case 'portal-final': { await fluxo(); if(!confirm('Dar o OK final? O sistema confere se não há pendências e avisa a empresa por e-mail que está tudo aprovado.')) return true; const r = await api('portalOkFinal', {empresaId:d.id}); const emp = empDe(d.id); if(emp){ emp.portalOk = 'Sim'; emp.portalOkEm = new Date().toISOString(); } recarregarLeve(); render(); toast(r.email ? 'OK final registrado e e-mail enviado' : 'OK final registrado (sem e-mail cadastrado: a empresa não foi avisada)'); return true; }
     case 'portal-ok': { await api('salvarLote', {aba:d.aba, linhas:[{id:d.id, status:'Aprovado', dataAvaliacao:hojeISO(), justificativa:'', conferido:'Sim'}]}); await recarregarLeve(); render(); toast('Documento aprovado'); return true; }
     case 'portal-rec': { const mot = prompt('Motivo da recusa (a empresa vê este texto no portal):'); if(mot === null) return true; if(mot.trim().length < 5){ toast('Explique o motivo da recusa.', true); return true; }
