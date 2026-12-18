@@ -978,6 +978,96 @@ async function baixarArq(id){
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60000);
 }
+/* ── Gerar planilha CSV de indicadores para incluir nos ZIPs ── */
+function csvIndicadoresObra(obra, mes){
+  var meses = mes ? [mes] : mesesDados();
+  if(!meses.length) return '';
+  var linhas = [];
+  linhas.push('Mês;HHT;Acomp. Coord.;Acomp. TST;DSS;Pit Stop;Ações;Inspeções;PT;APR;Desvios Abertos;Desvios Tratados;Quase-acidente;Incidente;Ac. s/ afast.;Ac. c/ afast.;Fatal;Dias Perdidos;Lib. Excepcionais;Ocor. Negativas;Docs Recebidos');
+  meses.forEach(function(m){
+    var s = statsObra(obra, m);
+    linhas.push([nomeMes(m),s.hht,s.vt,s.acomp,s.dss,s.pit,s.acoes,s.insp,s.pt,s.apr,s.desvA,s.desvT,s.qa,s.inc,s.acSem,s.acCpt,s.fat,s.dias,s.libExc,s.ocorNeg,s.docsR].join(';'));
+  });
+  if(meses.length > 1){
+    var t = statsPer(meses, [obra]);
+    linhas.push(['TOTAL',t.hht,t.vt,t.acomp,t.dss,t.pit,t.acoes,t.insp,t.pt,t.apr,t.desvA,t.desvT,t.qa,t.inc,t.acSem,t.acCpt,t.fat,t.dias,t.libExc,t.ocorNeg,t.docsR].join(';'));
+  }
+  return '\uFEFF' + linhas.join('\r\n');
+}
+function csvTerceirosEmpresa(empresaId){
+  var trabs = (DB.Terceiros || []).filter(function(t){ return t.empresaId === empresaId; });
+  if(!trabs.length) return '';
+  var linhas = [];
+  linhas.push('Nome;Função;Obra;Vínculo;Status;Integração;Mobilização;Situação Obra');
+  trabs.forEach(function(t){
+    linhas.push([t.nome||'',t.funcao||'',t.obra||'',t.vinculo||'',t.status||'',t.integracao||'',brData(t.dataMobilizacao)||'',t.situacaoObra||''].join(';'));
+  });
+  return '\uFEFF' + linhas.join('\r\n');
+}
+function csvResumoEmpresa(empresaId){
+  var e = empDe(empresaId); if(!e) return '';
+  var trabs = (DB.Terceiros || []).filter(function(t){ return t.empresaId === empresaId; });
+  var aprov = 0, ress = 0, rep = 0, ag = 0;
+  trabs.forEach(function(t){
+    var q = t.qtd === '' ? 1 : num(t.qtd);
+    if(t.status === 'Aprovado') aprov += q;
+    else if(t.status === 'Aprovado com ressalva') ress += q;
+    else if(t.status === 'Reprovado') rep += q;
+    else ag += q;
+  });
+  var linhas = [];
+  linhas.push('Empresa;CNPJ;Situação;Total Efetivo;Aprovados;Com Ressalva;Reprovados;Aguardando');
+  linhas.push([e.nome||'',e.cnpj||'',e.situacao||'',aprov+ress+rep+ag,aprov,ress,rep,ag].join(';'));
+  return '\uFEFF' + linhas.join('\r\n');
+}
+function csvAtividadesObra(obra, mes){
+  var meses = mes ? [mes] : mesesDados();
+  var ativs = (DB.Atividades || []).filter(function(x){ return x.obra === obra && meses.indexOf(String(x.data).slice(0,7)) >= 0; });
+  if(!ativs.length) return '';
+  var linhas = [];
+  linhas.push('Data;Tipo;Assunto/Tema;Participantes;Responsável;Observações');
+  ativs.sort(function(a,b){ return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; });
+  ativs.forEach(function(x){
+    linhas.push([(brData(x.data)||''),(x.tipo||''),(x.assunto||x.tema||''),(x.qtd||''),(x.resp||x.email||''),(x.obs||'').replace(/[\r\n;]/g,' ')].join(';'));
+  });
+  return '\uFEFF' + linhas.join('\r\n');
+}
+function csvVistoriasObra(obra, mes){
+  var meses = mes ? [mes] : mesesDados();
+  var itens = (DB.InspCampo || []).filter(function(x){ return x.obra === obra && meses.indexOf(String(x.data).slice(0,7)) >= 0; });
+  if(!itens.length) return '';
+  var linhas = [];
+  linhas.push('Data;Tipo;Achado/Descrição;Situação;Responsável;Prazo;Observações');
+  itens.sort(function(a,b){ return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; });
+  itens.forEach(function(x){
+    linhas.push([(brData(x.data)||''),(x.tipo||x.origem||'Vistoria'),(x.achado||'').replace(/[\r\n;]/g,' '),(x.situacao||x.status||''),(x.resp||''),(brData(x.prazo)||''),(x.obs||'').replace(/[\r\n;]/g,' ')].join(';'));
+  });
+  return '\uFEFF' + linhas.join('\r\n');
+}
+function csvDesviosObra(obra, mes){
+  var meses = mes ? [mes] : mesesDados();
+  var itens = desvios().filter(function(d){ return d.obra === obra && meses.indexOf(String(d.data).slice(0,7)) >= 0; });
+  if(!itens.length) return '';
+  var linhas = [];
+  linhas.push('Data;O quê;Onde;Quem;Por quê;Como;Status;Prazo;Responsável');
+  itens.sort(function(a,b){ return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; });
+  itens.forEach(function(d){
+    linhas.push([(brData(d.data)||''),(d.what||'').replace(/[\r\n;]/g,' '),(d.where||''),(d.who||''),(d.why||'').replace(/[\r\n;]/g,' '),(d.how||'').replace(/[\r\n;]/g,' '),(d.status||''),(brData(d.when)||''),(d.resp||'')].join(';'));
+  });
+  return '\uFEFF' + linhas.join('\r\n');
+}
+function csvOcorrenciasObra(obra, mes){
+  var meses = mes ? [mes] : mesesDados();
+  var itens = (DB.Ocorrencias || []).filter(function(o){ return o.obra === obra && meses.indexOf(String(o.data).slice(0,7)) >= 0; });
+  if(!itens.length) return '';
+  var linhas = [];
+  linhas.push('Data;Tipo;Descrição;Colaborador;Empresa;Dias Perdidos;Parte Atingida;Status');
+  itens.sort(function(a,b){ return a.data < b.data ? -1 : a.data > b.data ? 1 : 0; });
+  itens.forEach(function(o){
+    linhas.push([(brData(o.data)||''),(o.tipo||''),(o.descricao||'').replace(/[\r\n;]/g,' '),(o.colaborador||''),(o.empresa||''),(o.diasPerdidos||''),(o.parteAtingida||''),(o.status||'')].join(';'));
+  });
+  return '\uFEFF' + linhas.join('\r\n');
+}
 async function baixarDocsEmpresa(empresaId){
   var e = empDe(empresaId); if(!e){ toast('Empresa não encontrada.', true); return; }
   if(typeof JSZip === 'undefined'){ toast('Biblioteca JSZip não carregada. Recarregue a página.', true); return; }
@@ -1022,6 +1112,27 @@ async function baixarDocsEmpresa(empresaId){
     }
   }
   if(baixados === 0){ toast('Nenhum arquivo pôde ser baixado.', true); return; }
+  /* planilhas de indicadores */
+  var csvRes = csvResumoEmpresa(empresaId);
+  if(csvRes) zip.file('Resumo_Empresa.csv', csvRes);
+  var csvTerc = csvTerceirosEmpresa(empresaId);
+  if(csvTerc) zip.file('Efetivo_Detalhado.csv', csvTerc);
+  /* indicadores por obra da empresa */
+  var obrasEmp = {}; (DB.Terceiros || []).filter(function(t){ return t.empresaId === empresaId && t.obra; }).forEach(function(t){ obrasEmp[t.obra] = true; });
+  Object.keys(obrasEmp).forEach(function(ob){
+    var obNome = ob.replace(/[\/\\:*?"<>|]/g, '_');
+    var pastaInd = zip.folder('Indicadores_' + obNome);
+    var csvOb = csvIndicadoresObra(ob);
+    if(csvOb) pastaInd.file('Resumo_Indicadores.csv', csvOb);
+    var csvAtv = csvAtividadesObra(ob);
+    if(csvAtv) pastaInd.file('Atividades.csv', csvAtv);
+    var csvVis = csvVistoriasObra(ob);
+    if(csvVis) pastaInd.file('Vistorias.csv', csvVis);
+    var csvDes = csvDesviosObra(ob);
+    if(csvDes) pastaInd.file('Desvios.csv', csvDes);
+    var csvOco = csvOcorrenciasObra(ob);
+    if(csvOco) pastaInd.file('Ocorrencias.csv', csvOco);
+  });
   toast('Gerando ZIP (' + baixados + ' arquivo(s))…');
   var blob = await zip.generateAsync({type:'blob'});
   var nomeZip = (e.nome || 'empresa').replace(/[\/\\:*?"<>|]/g, '_') + '_documentacao.zip';
@@ -1069,6 +1180,17 @@ async function baixarFotosObra(obra){
     if(i % 5 === 4) toast('Baixando fotos: ' + (i + 1) + ' de ' + ids.length + '…');
   }
   if(baixados === 0){ toast('Nenhuma foto pôde ser baixada.', true); return; }
+  /* planilhas de indicadores e atividades */
+  var csvInd = csvIndicadoresObra(obra);
+  if(csvInd) zip.file('Resumo_Indicadores.csv', csvInd);
+  var csvAtv = csvAtividadesObra(obra);
+  if(csvAtv) zip.file('Atividades.csv', csvAtv);
+  var csvVis = csvVistoriasObra(obra);
+  if(csvVis) zip.file('Vistorias.csv', csvVis);
+  var csvDes = csvDesviosObra(obra);
+  if(csvDes) zip.file('Desvios.csv', csvDes);
+  var csvOco = csvOcorrenciasObra(obra);
+  if(csvOco) zip.file('Ocorrencias.csv', csvOco);
   toast('Gerando ZIP (' + baixados + ' foto(s))…');
   var blob = await zip.generateAsync({type:'blob'});
   var nomeZip = obra.replace(/[\/\\:*?"<>|]/g, '_') + '_fotos.zip';
@@ -1140,6 +1262,17 @@ async function baixarEnviosMes(obra, mes){
     if(i % 5 === 4) toast('Baixando: ' + (i + 1) + ' de ' + total + '…');
   }
   if(baixados === 0){ toast('Nenhum arquivo pôde ser baixado.', true); return; }
+  /* planilhas de indicadores e atividades do mês */
+  var csvInd = csvIndicadoresObra(obra, mes);
+  if(csvInd) zip.file('Indicadores_' + mes + '.csv', csvInd);
+  var csvAtv = csvAtividadesObra(obra, mes);
+  if(csvAtv) zip.file('Atividades_' + mes + '.csv', csvAtv);
+  var csvVis = csvVistoriasObra(obra, mes);
+  if(csvVis) zip.file('Vistorias_' + mes + '.csv', csvVis);
+  var csvDes = csvDesviosObra(obra, mes);
+  if(csvDes) zip.file('Desvios_' + mes + '.csv', csvDes);
+  var csvOco = csvOcorrenciasObra(obra, mes);
+  if(csvOco) zip.file('Ocorrencias_' + mes + '.csv', csvOco);
   toast('Gerando ZIP (' + baixados + ' arquivo(s))…');
   var blob = await zip.generateAsync({type:'blob'});
   var nomeZip = obra.replace(/[\/\\:*?"<>|]/g, '_') + '_' + mes + '_envios.zip';
