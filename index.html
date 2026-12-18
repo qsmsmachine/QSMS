@@ -2419,7 +2419,7 @@ async function excluirUsuario(id){
 async function carregarUsuarios(){
   try{ USERS = await api('usuarios'); }catch(e){ toast(e.message, true); return; }
   const el = $('#usr'); if(!el) return;
-  el.innerHTML = USERS.length ? `<table class="crud"><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Cargo</th><th>Obras</th><th>Ativo</th><th>Último acesso</th><th></th></tr></thead><tbody>${USERS.map(u => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${chip(PERFIL_NOME[u.perfil]||u.perfil, u.perfil==='admin'?'bad':u.perfil==='editor'?'info':u.perfil==='contratos'?'warn':u.perfil==='docmensal'?'info':'')}</td><td>${esc(u.cargo || '—')}${u.funcId && funcDe(u.funcId) ? '<br><small>vinc.: ' + esc(funcDe(u.funcId).nome) + '</small>' : ''}</td><td>${esc(u.obras || (u.cargo ? 'Todas' : '—'))}</td><td>${esc(u.ativo)}</td><td>${u.ultimoAcesso ? esc(u.ultimoAcesso) : '<span class="cont">nunca</span>'}</td><td><button class="btn ghost sm" data-act="u-edit" data-id="${esc(u.id)}">Editar</button> <button class="btn ghost sm" data-act="u-del" data-id="${esc(u.id)}">Excluir</button></td></tr>`).join('')}</tbody></table>` : '<p class="vazio">Nenhum usuário.</p>';
+  el.innerHTML = USERS.length ? `<table class="crud"><thead><tr><th>Nome</th><th>E-mail</th><th>Perfil</th><th>Cargo</th><th>Obras</th><th>Ativo</th><th>Último acesso</th><th></th></tr></thead><tbody>${USERS.map(u => `<tr><td>${esc(u.nome)}</td><td>${esc(u.email)}</td><td>${chip(PERFIL_NOME[u.perfil]||u.perfil, u.perfil==='admin'?'bad':u.perfil==='editor'?'info':u.perfil==='contratos'?'warn':u.perfil==='docmensal'?'info':'')}</td><td>${esc(u.cargo || '—')}${u.funcId && funcDe(u.funcId) ? '<br><small>vinc.: ' + esc(funcDe(u.funcId).nome) + '</small>' : ''}</td><td>${esc(u.obras || (u.cargo ? 'Todas' : '—'))}</td><td>${esc(u.ativo)}</td><td>${u.ultimoAcesso ? esc(u.ultimoAcesso) : '<span class="cont">nunca</span>'}</td><td><button class="btn ghost sm" data-act="u-edit" data-id="${esc(u.id)}">Editar</button> <button class="btn ghost sm" data-act="u-alertas-cfg" data-id="${esc(u.id)}">🔔 Alertas</button> <button class="btn ghost sm" data-act="u-del" data-id="${esc(u.id)}">Excluir</button></td></tr>`).join('')}</tbody></table>` : '<p class="vazio">Nenhum usuário.</p>';
 }
 function abrirSenha(){
   $('#modal').innerHTML = `<div class="box"><h3>Alterar minha senha</h3><form id="senha-f">
@@ -5170,6 +5170,74 @@ function temasBanco(){
 }
 const sem2 = s => String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
+/* ---------- categorias de alertas configuráveis pelo admin ---------- */
+var ALERTA_CATS = [
+  {k:'acidentes',   l:'Acidentes e fatalidades',         desc:'Acidentes com afastamento ou fatal'},
+  {k:'pendObras',   l:'Pendências das obras',             desc:'Documentação, EPIs, terceiros, checklist'},
+  {k:'ocorrencias', l:'Ocorrências não encerradas',       desc:'Ocorrências abertas no sistema'},
+  {k:'asoVenc',     l:'ASO vencido (funcionários)',        desc:'Atestados de saúde ocupacional vencidos'},
+  {k:'treinVenc',   l:'Treinamento vencido (funcionários)',desc:'Treinamentos vencidos dos funcionários'},
+  {k:'epiVenc',     l:'EPI vencido (funcionários)',        desc:'EPIs com validade expirada'},
+  {k:'docsSst',     l:'Documentos SST vencidos/pendentes', desc:'Documentos de SST da Gestão SST'},
+  {k:'normas',      l:'Normas e legislação atualizadas',  desc:'Atualização detectada em NRs e leis'},
+  {k:'portalEnvio', l:'Portal: documentos recebidos',     desc:'Empresas enviaram documentos pelo portal'},
+  {k:'portalPrazo', l:'Portal: prazos vencidos/vencendo', desc:'Empresas atrasadas ou com prazo próximo'},
+  {k:'contratos',   l:'Contratos vencendo/vencidos',      desc:'Contratos de empresas terceiras'},
+  {k:'rotina',      l:'Rotina e atrasos',                 desc:'Itens de rotina pendentes e atrasos'},
+  {k:'inspAberto',  l:'Inspeções em aberto',              desc:'Itens de vistoria de campo sem resolução'},
+  {k:'vencimentos', l:'Vencimentos gerais',               desc:'Itens com prazo vencendo (documentos, EPIs, ASOs, etc.)'},
+  {k:'liberacoes',  l:'Liberações por exceção',           desc:'Empresas liberadas sem SST completo'},
+  {k:'campanhas',   l:'Campanhas próximas',               desc:'Campanhas de segurança planejadas em breve'}
+];
+function alertaConfigPadrao(){
+  var cfg = {};
+  ALERTA_CATS.forEach(function(c){ cfg[c.k] = true; });
+  return cfg;
+}
+function getAlertaConfig(membro){
+  if(!membro || !membro.alertasConfig) return alertaConfigPadrao();
+  try{ var c = JSON.parse(membro.alertasConfig); return c; }catch(e){ return alertaConfigPadrao(); }
+}
+function alertaAtivo(cat){
+  var eu = (DB.Equipe || []).find(function(u){ return u.email === EU.email; });
+  var cfg = getAlertaConfig(eu);
+  return cfg[cat] !== false;
+}
+function alertaConfigModal(userId){
+  var u = (DB.Equipe || []).find(function(x){ return x.id === userId; });
+  if(!u) return;
+  var cfg = getAlertaConfig(u);
+  var html = '<h3>Configuração de alertas — ' + esc(u.nome || u.email) + '</h3>';
+  html += '<p class="cont">Marque quais alertas este usuário deve receber no painel do sistema.</p>';
+  html += '<form id="frm-alerta-cfg" data-uid="' + esc(userId) + '">';
+  html += '<div class="chkgrid">';
+  ALERTA_CATS.forEach(function(c){
+    html += '<label class="chk"><input type="checkbox" name="' + c.k + '" ' + (cfg[c.k] !== false ? 'checked' : '') + '> <span><b>' + esc(c.l) + '</b><br><small>' + esc(c.desc) + '</small></span></label>';
+  });
+  html += '</div>';
+  html += '<div class="toolbar" style="margin-top:12px"><button class="btn" type="submit">Salvar configuração</button> <button type="button" class="btn ghost" data-act="alerta-cfg-todos" data-uid="' + esc(userId) + '">Marcar todos</button> <button type="button" class="btn ghost" data-act="alerta-cfg-nenhum" data-uid="' + esc(userId) + '">Desmarcar todos</button> <button type="button" class="btn ghost" data-act="fechar">Cancelar</button></div>';
+  html += '</form>';
+  modal(html);
+}
+async function alertaConfigSalvar(form){
+  var uid = form.dataset.uid;
+  var u = (DB.Equipe || []).find(function(x){ return x.id === uid; });
+  if(!u){ toast('Usuário não encontrado', true); return; }
+  var cfg = {};
+  ALERTA_CATS.forEach(function(c){
+    var el = form.querySelector('input[name="' + c.k + '"]');
+    cfg[c.k] = el ? el.checked : true;
+  });
+  var linha = Object.assign({}, u, {alertasConfig: JSON.stringify(cfg)});
+  try{
+    await api('salvar', {aba:'Equipe', linha:linha});
+    u.alertasConfig = JSON.stringify(cfg);
+    fechar();
+    toast('Configuração de alertas salva para ' + (u.nome || u.email));
+    if(u.email === EU.email){ pintarTopo(); }
+  }catch(e){ toast(e.message, true); }
+}
+
 /* ---------- dispensar alertas temporariamente (volta amanhã se não resolver) ---------- */
 const DISP_KEY = 'qsms_disp';
 function getDispensados(){
@@ -5185,27 +5253,27 @@ function alertasSistema(obras, mes){
   const A = (txt, cls, nav, aid) => `<div class="alert ${cls} lk-alert" ${nav}>${txt} <span class="lk-go">abrir ›</span><button class="btn ghost sm al-disp" data-aid="${esc(aid)}" title="Dispensar por hoje (volta amanhã se não resolver)" style="margin-left:8px;font-size:11px">✕</button></div>`;
   const OCOR = 'data-act="hub" data-h="gest" data-s="ocor"', GER = 'data-act="hub" data-h="gest" data-s="ger"', NORM = 'data-act="hub" data-h="gest" data-s="norm"', FUNC = `data-act="obra-abrir" data-o="${esc(corp)}" data-t="func"`;
   const al = [], ids = [], t = statsMes(mes, obras);
-  if(t.acCpt + t.fat > 0){ const id='ac-'+mes; ids.push(id); if(!alertaDispensado(id)) al.push(A(`⚠ ${t.acCpt + t.fat} acidente(s) com afastamento ou fatal em ${nomeMes(mes)}.`, 'bad', 'data-v="ind"', id)); }
-  obras.forEach(o => alertasObra(o).forEach(a => { const id='ob-'+o+'-'+a.tab; ids.push(id); if(!alertaDispensado(id)) al.push(A(`<b>${esc(o)}:</b> ${esc(a.txt)}`, a.cls, `data-act="obra-abrir" data-o="${esc(o)}" data-t="${a.tab}"`, id)); }));
-  const ocAb = DB.Ocorrencias.filter(o => obras.indexOf(o.obra) >= 0 && o.status !== 'Encerrada').length;
-  if(ocAb){ const id='ocab'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`${ocAb} ocorrência(s) ainda não encerrada(s).`, '', OCOR, id)); }
+  if(alertaAtivo('acidentes') && t.acCpt + t.fat > 0){ const id='ac-'+mes; ids.push(id); if(!alertaDispensado(id)) al.push(A(`⚠ ${t.acCpt + t.fat} acidente(s) com afastamento ou fatal em ${nomeMes(mes)}.`, 'bad', 'data-v="ind"', id)); }
+  if(alertaAtivo('pendObras')) obras.forEach(o => alertasObra(o).forEach(a => { const id='ob-'+o+'-'+a.tab; ids.push(id); if(!alertaDispensado(id)) al.push(A(`<b>${esc(o)}:</b> ${esc(a.txt)}`, a.cls, `data-act="obra-abrir" data-o="${esc(o)}" data-t="${a.tab}"`, id)); }));
+  if(alertaAtivo('ocorrencias')){ const ocAb = DB.Ocorrencias.filter(o => obras.indexOf(o.obra) >= 0 && o.status !== 'Encerrada').length;
+    if(ocAb){ const id='ocab'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`${ocAb} ocorrência(s) ainda não encerrada(s).`, '', OCOR, id)); } }
   const fAt = (DB.Funcionarios || []).filter(f => f.status === 'Ativo');
   const asoV = fAt.filter(f => f.asoVenc && f.asoVenc < hojeISO()).length, trFV = fAt.filter(f => f.treinVenc && f.treinVenc < hojeISO()).length, evn = epiVencidos();
-  if(asoV){ const id='aso'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`<b>Funcionários:</b> ${asoV} ASO vencido(s)`, 'bad', FUNC, id)); }
-  if(trFV){ const id='trfv'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`<b>Funcionários:</b> ${trFV} treinamento(s) vencido(s)`, 'bad', FUNC, id)); }
-  if(evn){ const id='epiv'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`<b>Funcionários:</b> ${evn} EPI(s) com validade vencida`, 'bad', FUNC, id)); }
-  if(EU.perfil === 'admin'){
+  if(alertaAtivo('asoVenc') && asoV){ const id='aso'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`<b>Funcionários:</b> ${asoV} ASO vencido(s)`, 'bad', FUNC, id)); }
+  if(alertaAtivo('treinVenc') && trFV){ const id='trfv'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`<b>Funcionários:</b> ${trFV} treinamento(s) vencido(s)`, 'bad', FUNC, id)); }
+  if(alertaAtivo('epiVenc') && evn){ const id='epiv'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`<b>Funcionários:</b> ${evn} EPI(s) com validade vencida`, 'bad', FUNC, id)); }
+  if(EU.perfil === 'admin' && alertaAtivo('docsSst')){
     const dv = DB.Documentos.filter(d => docSt(d) === 'Vencido').length, dp = DB.Documentos.filter(d => d.status === 'Pendente').length;
     if(dv){ const id='docv'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`${dv} documento(s) de SST vencido(s) na Gestão SST.`, 'bad', GER, id)); }
     if(dp){ const id='docp'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`${dp} documento(s) obrigatório(s) ainda pendente(s) na Gestão SST.`, '', GER, id)); }
   }
-  const nmud = (DB.Normas || []).filter(n => n.mudou && n.mudou !== 'Página').length;
-  if(nmud){ const id='norm'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`${nmud} norma(s)/lei(s) com atualização detectada. Veja em <b>Normas e legislação</b>.`, '', NORM, id)); }
+  if(alertaAtivo('normas')){ const nmud = (DB.Normas || []).filter(n => n.mudou && n.mudou !== 'Página').length;
+    if(nmud){ const id='norm'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`${nmud} norma(s)/lei(s) com atualização detectada. Veja em <b>Normas e legislação</b>.`, '', NORM, id)); } }
   /* alertas do portal: novos envios e prazos vencidos */
   const pn = portalNotificacoes();
-  if(pn.envios.length){ const id='pt-envios'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`📩 ${pn.envios.reduce(function(s,x){return s+x.qtd;},0)} documento(s) enviado(s) pelo portal aguardando conferência.`, 'info', 'data-act="tsub" data-s="portal"', id)); }
-  if(pn.atrasadas.length){ const id='pt-atraso'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`⏰ ${pn.atrasadas.length} empresa(s) não enviou(aram) a documentação no prazo.`, 'bad', 'data-v="terc"', id)); }
-  if(pn.vencendo.length){ const id='pt-venc7'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`⚠ ${pn.vencendo.length} empresa(s) com prazo de envio vencendo nos próximos 7 dias.`, 'warn', 'data-v="terc"', id)); }
+  if(alertaAtivo('portalEnvio') && pn.envios.length){ const id='pt-envios'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`📩 ${pn.envios.reduce(function(s,x){return s+x.qtd;},0)} documento(s) enviado(s) pelo portal aguardando conferência.`, 'info', 'data-act="tsub" data-s="portal"', id)); }
+  if(alertaAtivo('portalPrazo') && pn.atrasadas.length){ const id='pt-atraso'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`⏰ ${pn.atrasadas.length} empresa(s) não enviou(aram) a documentação no prazo.`, 'bad', 'data-v="terc"', id)); }
+  if(alertaAtivo('portalPrazo') && pn.vencendo.length){ const id='pt-venc7'; ids.push(id); if(!alertaDispensado(id)) al.push(A(`⚠ ${pn.vencendo.length} empresa(s) com prazo de envio vencendo nos próximos 7 dias.`, 'warn', 'data-v="terc"', id)); }
   al._ids = ids;
   return al;
 }
@@ -5282,30 +5350,30 @@ function topoHTML(){
   const pm = rotinaPct(meus);
   const tag = (t, c, nav) => `<span class="tg ${c}${nav ? ' lk-tg' : ''}"${nav ? ' ' + nav : ''}>${t}</span>`;
   let head = `<div class="topo-h"><span class="tdata">${esc(dataTxt)}</span><span class="tags">`;
-  if(!perfilMinimo && EU.cargo && meus.length) head += tag('Rotina ' + meus.filter(x => x.ok).length + '/' + meus.length, pendMeus.length ? 'warn' : 'ok');
-  if(atr.length) head += tag(atr.length + ' atrasada(s)', 'bad');
+  if(alertaAtivo('rotina') && !perfilMinimo && EU.cargo && meus.length) head += tag('Rotina ' + meus.filter(x => x.ok).length + '/' + meus.length, pendMeus.length ? 'warn' : 'ok');
+  if(alertaAtivo('rotina') && atr.length) head += tag(atr.length + ' atrasada(s)', 'bad');
   const nPortal = podeEditar() ? portalFila().length : 0;
   const pNot = portalNotificacoes();
-  if(!isContr && nPortal) head += tag(nPortal + ' doc. do portal a conferir', 'warn', 'data-act="tsub" data-s="portal"');
-  if(pNot.atrasadas.length) head += tag(pNot.atrasadas.length + ' empresa(s) atrasada(s) no portal', 'bad', 'data-v="terc"');
-  if(pNot.vencendo.length) head += tag(pNot.vencendo.length + ' prazo(s) vencendo em 7 dias', 'warn', 'data-v="terc"');
+  if(alertaAtivo('portalEnvio') && !isContr && nPortal) head += tag(nPortal + ' doc. do portal a conferir', 'warn', 'data-act="tsub" data-s="portal"');
+  if(alertaAtivo('portalPrazo') && pNot.atrasadas.length) head += tag(pNot.atrasadas.length + ' empresa(s) atrasada(s) no portal', 'bad', 'data-v="terc"');
+  if(alertaAtivo('portalPrazo') && pNot.vencendo.length) head += tag(pNot.vencendo.length + ' prazo(s) vencendo em 7 dias', 'warn', 'data-v="terc"');
   if(isDocM){
     if(_dmEnv) head += tag(_dmEnv + ' doc. enviado(s) p/ analisar', 'warn');
     if(_dmPend) head += tag(_dmPend + ' doc. pendente(s) de envio', 'bad');
     if(_dmRep) head += tag(_dmRep + ' doc. reprovado(s)', 'bad');
   }
   if(isContr){
-    if(_cVenc) head += tag(_cVenc + ' contrato(s) vencido(s)', 'bad', 'data-v="contr"');
-    if(_cVenc30) head += tag(_cVenc30 + ' contrato(s) vencendo em 30 dias', 'warn', 'data-v="contr"');
+    if(alertaAtivo('contratos') && _cVenc) head += tag(_cVenc + ' contrato(s) vencido(s)', 'bad', 'data-v="contr"');
+    if(alertaAtivo('contratos') && _cVenc30) head += tag(_cVenc30 + ' contrato(s) vencendo em 30 dias', 'warn', 'data-v="contr"');
   }
   const insAnd = isContr ? [] : insA.filter(x => x.status === 'Em andamento');
   if(!isContr){
-    if(insAnd.length) head += tag(insAnd.length + ' em andamento', 'em', 'data-v="obras"');
-    if(insA.length) head += tag(insA.length + ' inspeção(ões) em aberto', insV.length ? 'bad' : 'warn', 'data-v="obras"');
-    if(vv.length) head += tag(vv.length + ' vencido(s)', 'bad');
-    if(v7.length) head += tag(v7.length + ' em 7 dias', 'bad');
-    if(v30.length) head += tag(v30.length + ' em 30 dias', 'warn');
-    if(exc.length) head += tag(exc.length + ' liberação(ões) sem SST', 'warn');
+    if(alertaAtivo('inspAberto') && insAnd.length) head += tag(insAnd.length + ' em andamento', 'em', 'data-v="obras"');
+    if(alertaAtivo('inspAberto') && insA.length) head += tag(insA.length + ' inspeção(ões) em aberto', insV.length ? 'bad' : 'warn', 'data-v="obras"');
+    if(alertaAtivo('vencimentos') && vv.length) head += tag(vv.length + ' vencido(s)', 'bad');
+    if(alertaAtivo('vencimentos') && v7.length) head += tag(v7.length + ' em 7 dias', 'bad');
+    if(alertaAtivo('vencimentos') && v30.length) head += tag(v30.length + ' em 30 dias', 'warn');
+    if(alertaAtivo('liberacoes') && exc.length) head += tag(exc.length + ' liberação(ões) sem SST', 'warn');
     if(cien.length) head += tag('Avaliação p/ ciência', 'warn');
   }
   if(alSis.length) head += tag(alSis.length + ' alerta(s) do sistema', 'warn');
@@ -5316,14 +5384,14 @@ function topoHTML(){
   let corpo = '';
   if(alSis.length) corpo += `<div class="topo-s"><h4>Alertas do sistema (${alSis.length}) <button class="btn ghost sm" data-act="disp-todos" style="margin-left:8px;font-size:11px">Dispensar todos por hoje</button></h4><div class="avisos">${alSis.join('')}</div></div>`;
   /* seção de notificações do portal */
-  if(pNot.envios.length || pNot.atrasadas.length || pNot.vencendo.length){
+  if((alertaAtivo('portalEnvio') && pNot.envios.length) || (alertaAtivo('portalPrazo') && (pNot.atrasadas.length || pNot.vencendo.length))){
     corpo += '<div class="topo-s"><h4>📩 Portal de documentos</h4>';
-    if(pNot.envios.length){
+    if(alertaAtivo('portalEnvio') && pNot.envios.length){
       corpo += '<p style="font-size:.82rem;margin:4px 0"><b>Novos envios aguardando conferência:</b></p><ul class="vl">';
       pNot.envios.forEach(function(x){ corpo += '<li class="info"><button class="lk" data-act="tsub" data-s="portal"><b>' + esc(x.nome) + '</b> (' + esc(x.obra) + ') — ' + x.qtd + ' doc(s), último em ' + esc(x.ultimo) + '</button></li>'; });
       corpo += '</ul>';
     }
-    if(pNot.atrasadas.length){
+    if(alertaAtivo('portalPrazo') && pNot.atrasadas.length){
       corpo += '<p style="font-size:.82rem;margin:8px 0 4px"><b>Empresas com prazo vencido:</b> <button class="btn ghost sm" data-act="portal-cobrar-todas" style="font-size:11px">📧 Cobrar todas por e-mail</button></p><ul class="vl">';
       pNot.atrasadas.forEach(function(x){
         var emp = empDe(x.empresaId);
@@ -5334,7 +5402,7 @@ function topoHTML(){
       });
       corpo += '</ul>';
     }
-    if(pNot.vencendo.length){
+    if(alertaAtivo('portalPrazo') && pNot.vencendo.length){
       corpo += '<p style="font-size:.82rem;margin:8px 0 4px"><b>Prazos vencendo nos próximos 7 dias:</b></p><ul class="vl">';
       pNot.vencendo.forEach(function(x){
         var emp = empDe(x.empresaId);
@@ -5356,7 +5424,7 @@ function topoHTML(){
       corpo += `</ul></div>`;
     }
   }
-  if(isContr){
+  if(isContr && alertaAtivo('contratos')){
     var contrAtivas = (DB.Empresas || []).filter(function(e){ return e.status === 'Ativa'; });
     var contrVenc = contrAtivas.filter(function(e){ return e.contratoFim && diasEntre(hoje, e.contratoFim) < 0; });
     var contrVenc30 = contrAtivas.filter(function(e){ return e.contratoFim && diasEntre(hoje, e.contratoFim) >= 0 && diasEntre(hoje, e.contratoFim) <= 30; });
@@ -5367,7 +5435,7 @@ function topoHTML(){
       corpo += `</ul></div>`;
     }
   }
-  if(!perfilMinimo){
+  if(!perfilMinimo && alertaAtivo('rotina')){
     if(EU.cargo){
       corpo += `<div class="topo-s"><h4>Minha rotina de hoje — ${esc(EU.cargo)}</h4>${meus.length ? `<div class="bar" style="margin:4px 0 8px"><i style="width:${pm || 0}%;background:${corP(pm)}"></i></div><div class="pills">${meus.map(x => {
         const c = x.ok ? 'ok' : (!x.diaria && !x.quinz && diaSem(hoje) >= 4) ? 'bad' : 'warn';
@@ -5378,23 +5446,23 @@ function topoHTML(){
       corpo += `<div class="topo-s"><h4>Minha rotina</h4><p class="cont">Peça ao administrador para definir seu cargo e suas obras (Administração → Usuários).</p></div>`;
     }
   }
-  if(atr.length){
+  if(alertaAtivo('rotina') && atr.length){
     corpo += `<div class="topo-s"><h4>Pendências acumuladas (${atr.length})</h4><p class="cont" style="margin:0 0 4px">O que ficou sem lançar nos últimos ${ROT_JANELA} dias continua aqui até ser feito. Toque para lançar na data certa.${adm ? ' <button class="btn ghost sm" data-act="rot-marco">Zerar tudo (marco hoje)</button>' : ''}</p><div class="pills">${atr.slice(0, 10).map(x => {
       const bt = x.insp ? `<button class="btn sm" data-act="insp-nova">Inspecionar</button>` : x.lanc ? `<button class="btn sm" data-act="lanc-novo" data-o="${esc(x.obra)}" data-d="${esc(x.dia)}">Lançar</button>` : `<button class="btn sm" data-act="rot-fazer" data-m="${esc(x.m.id)}" data-o="${esc(x.obra)}" data-d="${esc(x.dia)}">Registrar</button>`;
       return `<span class="rp bad"><b>${esc(x.m.tarefa)}</b>${x.obra ? ' · ' + esc(x.obra) : ''} <em>${x.semana ? 'semana de ' : x.quinz ? 'quinzena de ' : ''}${esc(brData(x.dia).slice(0, 5))}</em>${bt}<button class="btn ghost sm" data-act="rot-na" data-m="${esc(x.m.id)}" data-o="${esc(x.obra)}" data-d="${esc(x.dia)}" title="Não se aplica: conclui a pendência">N/A</button></span>`; }).join('')}</div>${atr.length > 10 ? `<p class="cont">e mais ${atr.length - 10}. Veja em Rotina diária.</p>` : ''}</div>`;
   }
-  if(insAnd.length){
+  if(alertaAtivo('inspAberto') && insAnd.length){
     corpo += `<div class="topo-s"><h4>Em andamento (${insAnd.length})</h4><ul class="vl">${insAnd.slice(0, 8).map(x => { const dd = diasEntre(x.prazo, hoje);
       return `<li class="${dd > 0 ? 'bad' : 'warn'}"><button class="lk" data-act="obra-abrir" data-o="${esc(x.obra)}" data-t="vist"><span class="chip em">EM ANDAMENTO</span> ${dd > 0 ? 'Atrasado ' + dd + ' dia(s)' : dd === 0 ? 'Vence hoje' : 'Prazo ' + esc(brData(x.prazo))} — ${esc(x.obra)}: ${esc(String(x.achado).slice(0, 70))}</button></li>`; }).join('')}</ul>${insAnd.length > 8 ? `<p class="cont">e mais ${insAnd.length - 8} na Vistoria de campo.</p>` : ''}</div>`;
   }
-  if(insA.length){
+  if(alertaAtivo('inspAberto') && insA.length){
     corpo += `<div class="topo-s"><h4>Inspeções de campo em aberto (${insA.length})</h4><ul class="vl">${insA.slice(0, 6).map(x => { const dd = diasEntre(x.prazo, hoje);
       return `<li class="${dd > 0 ? 'bad' : 'warn'}"><button class="lk" data-act="obra-abrir" data-o="${esc(x.obra)}" data-t="vist">${dd > 0 ? 'Atrasado ' + dd + ' dia(s)' : dd === 0 ? 'Vence hoje' : 'Prazo ' + esc(brData(x.prazo))} — ${esc(x.obra)}: ${esc(String(x.achado).slice(0, 70))}</button></li>`; }).join('')}</ul>${insA.length > 6 ? `<p class="cont">e mais ${insA.length - 6} na aba Inspeção de campo.</p>` : ''}</div>`;
   }
-  if(exc.length){
+  if(alertaAtivo('liberacoes') && exc.length){
     corpo += `<div class="topo-s"><h4>Liberações por exceção vigentes (${exc.length})</h4><ul class="vl">${exc.slice(0, 5).map(x => `<li class="warn"><button class="lk" data-act="ir-exc">${esc(x.empresa)} / ${esc(x.obra)} — liberado por ${esc(x.liberadoPor)}${x.prazo ? ', regularizar até ' + esc(brData(x.prazo)) : ''}</button></li>`).join('')}</ul></div>`;
   }
-  if(camp.length) corpo += `<div class="topo-s"><h4>Campanhas: próximos 14 dias</h4><ul class="vl">${camp.slice(0, 4).map(x => { const txt = esc(brData(x.dataSugerida)) + ' — ' + esc((x.acao || x.campanha || '').slice(0, 80)); return `<li class="${x.dataSugerida < hoje ? 'bad' : 'warn'}">${adm ? `<button class="lk" data-v="camp">${txt}</button>` : txt}</li>`; }).join('')}</ul></div>`;
+  if(alertaAtivo('campanhas') && camp.length) corpo += `<div class="topo-s"><h4>Campanhas: próximos 14 dias</h4><ul class="vl">${camp.slice(0, 4).map(x => { const txt = esc(brData(x.dataSugerida)) + ' — ' + esc((x.acao || x.campanha || '').slice(0, 80)); return `<li class="${x.dataSugerida < hoje ? 'bad' : 'warn'}">${adm ? `<button class="lk" data-v="camp">${txt}</button>` : txt}</li>`; }).join('')}</ul></div>`;
   if(cien.length) corpo += `<div class="topo-s"><h4>Avaliação de desempenho</h4><p class="cont">Você tem ${cien.length} avaliação concluída aguardando a sua ciência. <button class="btn sm" data-v="minha">Abrir minha avaliação</button></p></div>`;
   if(eq.length) corpo += `<div class="topo-s"><h4>Equipe hoje</h4><div class="pills">${eq.map(x => { const p = x.pct, c = x.atr ? 'bad' : p >= 100 ? 'ok' : p >= 50 ? 'warn' : 'bad'; return `<span class="rp ${c}"><b>${esc(x.u.nome)}</b> · ${esc(x.u.cargo)} <em>${x.its.filter(i => i.ok).length}/${x.its.length}${x.atr ? ' • ' + x.atr + ' atrasada(s)' : ''}</em></span>`; }).join('')}</div></div>`;
   if(venc.length){
@@ -8404,6 +8472,9 @@ document.addEventListener('click', async e => {
     else if(a==='u-novo') abrirForm('Usuarios');
     else if(a==='u-edit') abrirForm('Usuarios', id);
     else if(a==='u-del') await excluirUsuario(id);
+    else if(a==='u-alertas-cfg') alertaConfigModal(id);
+    else if(a==='alerta-cfg-todos'){ var ff = document.querySelectorAll('#frm-alerta-cfg input[type=checkbox]'); ff.forEach(function(cb){ cb.checked = true; }); }
+    else if(a==='alerta-cfg-nenhum'){ var ff2 = document.querySelectorAll('#frm-alerta-cfg input[type=checkbox]'); ff2.forEach(function(cb){ cb.checked = false; }); }
     else if(a==='fotos') abrirFotos(aba, id);
     else if(a==='foto-rem'){
       const k = el.dataset.k; delete PEND[k];
@@ -8965,6 +9036,7 @@ document.addEventListener('submit', e => {
   else if(f.id === 'frm') salvarForm(f);
   else if(f.id === 'frm-estk') estkMovSalvar(f);
   else if(f.id === 'frm-emp-vinc') empVincularObraSalvar(f);
+  else if(f.id === 'frm-alerta-cfg') alertaConfigSalvar(f);
   else if(f.id === 'lancf') salvarLanc(f);
   else if(f.id === 'inspf') salvarInspecao(f);
   else if(f.id === 'inspr') salvarResolucao(f);
