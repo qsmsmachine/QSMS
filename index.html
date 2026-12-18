@@ -5397,7 +5397,7 @@ function topoHTML(){
         var emp = empDe(x.empresaId);
         var temEmail = emp && emp.email;
         corpo += '<li class="bad"><button class="lk" data-act="terc-ficha" data-t="emp" data-id="' + esc(x.empresaId) + '"><b>' + esc(x.nome) + '</b> (' + esc(x.obra) + ') — ' + x.diasAtraso + ' dia(s) de atraso</button>';
-        if(temEmail) corpo += ' <button class="btn ghost sm" data-act="portal-cobrar" data-id="' + esc(x.empresaId) + '" style="font-size:11px">📧 Cobrar</button>';
+        if(temEmail) corpo += ' <button class="btn ghost sm" data-act="portal-cobrar" data-id="' + esc(x.empresaId) + '" style="font-size:11px">📧 Cobrar + novo prazo</button>';
         corpo += '</li>';
       });
       corpo += '</ul>';
@@ -5408,7 +5408,7 @@ function topoHTML(){
         var emp = empDe(x.empresaId);
         var temEmail = emp && emp.email;
         corpo += '<li class="warn"><button class="lk" data-act="terc-ficha" data-t="emp" data-id="' + esc(x.empresaId) + '"><b>' + esc(x.nome) + '</b> (' + esc(x.obra) + ') — ' + (x.diasRestantes === 0 ? 'HOJE' : x.diasRestantes + ' dia(s)') + '</button>';
-        if(temEmail) corpo += ' <button class="btn ghost sm" data-act="portal-cobrar" data-id="' + esc(x.empresaId) + '" style="font-size:11px">📧 Lembrar</button>';
+        if(temEmail) corpo += ' <button class="btn ghost sm" data-act="portal-cobrar" data-id="' + esc(x.empresaId) + '" style="font-size:11px">📧 Lembrar + novo prazo</button>';
         corpo += '</li>';
       });
       corpo += '</ul>';
@@ -6267,8 +6267,9 @@ function portalCard(e){
   return `<h2>Portal da empresa (envio de documentos pelo terceiro)</h2><div class="card">
     <p class="cont" style="margin-top:0">${e.portalOk === 'Sim' ? chip('OK final dado em ' + esc(String(e.portalOkEm).slice(0, 10).split('-').reverse().join('/')), 'ok') : chip('Sem OK final', 'warn')} ${nf ? chip(nf + ' documento(s) a conferir', 'info') : ''} ${l ? chip('Link ativo até ' + brData(l.expira), 'ok') : chip('Sem link ativo', '')} ${prazoChip}</p>
     <div class="fgrid"><label class="wide"><span>E-mail da empresa (recebe o convite, as pendências e o "tudo ok")</span><input id="pt-email" type="email" value="${esc(e.email || '')}" placeholder="contato@empresa.com.br"></label>
+    <label><span>Prazo para envio da documentação</span><input id="pt-prazo" type="date" value="${esc(e.prazoEnvio || '')}"></label>
     ${l ? `<label class="wide"><span>Link exclusivo desta empresa</span><input id="pt-url" readonly value="${esc(u)}"></label>` : ''}</div>
-    <div class="toolbar" style="margin:10px 0 0"><button class="btn" data-act="portal-criar" data-id="${esc(e.id)}">${l ? 'Salvar e-mail e renovar o link' : 'Gerar link do portal'}</button>
+    <div class="toolbar" style="margin:10px 0 0"><button class="btn" data-act="portal-criar" data-id="${esc(e.id)}">${l ? 'Salvar e-mail/prazo e renovar o link' : 'Gerar link do portal'}</button>
       ${l ? `<button class="btn ghost" data-act="portal-copiar">Copiar link</button><a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Machine — envio de documentos de ' + e.nome + '. Link exclusivo da empresa: ' + u)}">Enviar por WhatsApp</a>
       <button class="btn ghost" data-act="portal-aviso" data-t="convite" data-id="${esc(e.id)}">Enviar convite por e-mail</button><button class="btn ghost" data-act="portal-aviso" data-t="pend" data-id="${esc(e.id)}">Enviar pendências por e-mail</button>
       <button class="btn ghost" data-act="portal-revogar" data-id="${esc(e.id)}">Cancelar link</button>` : ''}
@@ -6295,13 +6296,18 @@ async function acao23(a, el){
     case 'trab-excluir': { const t = DB.Terceiros.find(x => x.id === d.id); if(!t) return true;
       if(!confirm('Excluir ' + t.nome + ' definitivamente? Isso apaga o cadastro e os documentos deste trabalhador e não pode ser desfeito.\n\nPara apenas tirá-lo da obra, use "Editar cadastro" e marque a situação como Desmobilizado.')) return true;
       await api('excluir', {aba:'Terceiros', id:d.id}); TFICHA = null; await recarregarLeve(); render(); toast('Trabalhador excluído'); return true; }
-    case 'portal-criar': { await fluxo(); const em = ($('#pt-email') || {}).value || ''; const r = await api('portalCriar', {empresaId:d.id, email:em.trim()}); PLINKS = PLINKS || {}; PLINKS[d.id] = r; recarregarLeve(); render(); toast('Link do portal pronto (vale até ' + brData(r.expira) + ')'); return true; }
+    case 'portal-criar': { await fluxo(); var em = ($('#pt-email') || {}).value || ''; var pz = ($('#pt-prazo') || {}).value || ''; var r = await api('portalCriar', {empresaId:d.id, email:em.trim()}); PLINKS = PLINKS || {}; PLINKS[d.id] = r;
+      /* salvar prazoEnvio e email na empresa */
+      var empP = empDe(d.id); if(empP){ var upd = {id:empP.id, obra:empP.obra, prazoEnvio:pz}; if(em.trim()) upd.email = em.trim(); await api('salvar', {aba:'Empresas', linha:Object.assign({}, empP, upd)}); empP.prazoEnvio = pz; if(em.trim()) empP.email = em.trim(); }
+      recarregarLeve(); render(); toast('Link do portal pronto (vale até ' + brData(r.expira) + ')' + (pz ? ' — prazo: ' + brData(pz) : '')); return true; }
     case 'portal-copiar': { const u = $('#pt-url'); try{ await navigator.clipboard.writeText(u.value); toast('Link copiado'); }catch(e){ u.select(); toast('Selecione e copie o link.'); } return true; }
     case 'portal-revogar': { if(!confirm('Cancelar o link desta empresa? Ela não conseguirá mais enviar documentos até você gerar outro.')) return true; await api('portalRevogar', {empresaId:d.id}); PLINKS = null; render(); toast('Link cancelado'); return true; }
     case 'portal-aviso': { const l = PLINKS && PLINKS[d.id]; if(!l){ toast('Gere o link do portal primeiro.', true); return true; } const e = empDe(d.id); if(!e.email){ toast('Informe o e-mail da empresa e clique em "Salvar e-mail e renovar o link".', true); return true; }
       if(!confirm('Enviar e-mail para ' + e.email + '?')) return true; await api('portalAviso', {empresaId:d.id, tipo:d.t === 'convite' ? 'convite' : 'pend', url:urlPortal(l.token)}); toast('E-mail enviado para ' + e.email); return true; }
-    case 'portal-cobrar': { await portalLinks(true); const l = PLINKS && PLINKS[d.id]; const e = empDe(d.id); if(!e){ toast('Empresa não encontrada', true); return true; } if(!e.email){ toast('Empresa sem e-mail cadastrado. Abra a ficha e cadastre o e-mail.', true); return true; } if(!l){ toast('Empresa sem link do portal ativo. Abra a ficha e gere o link.', true); return true; }
-      if(!confirm('Enviar cobrança de documentação para ' + e.email + '?')) return true; await api('portalAviso', {empresaId:d.id, tipo:'pend', url:urlPortal(l.token)}); toast('Cobrança enviada para ' + e.email); return true; }
+    case 'portal-cobrar': { await portalLinks(true); var lk = PLINKS && PLINKS[d.id]; var emp = empDe(d.id); if(!emp){ toast('Empresa não encontrada', true); return true; } if(!emp.email){ toast('Empresa sem e-mail cadastrado. Abra a ficha e cadastre o e-mail.', true); return true; } if(!lk){ toast('Empresa sem link do portal ativo. Abra a ficha e gere o link.', true); return true; }
+      /* modal de cobrança com novo prazo */
+      modal('<h3>Cobrança de documentação — ' + esc(emp.nome) + '</h3><form id="frm-portal-cobrar" data-id="' + esc(d.id) + '"><p class="cont">Enviar e-mail de cobrança para <b>' + esc(emp.email) + '</b>.</p><div class="fgrid"><label><span>Novo prazo (opcional)</span><input name="novoPrazo" type="date" value=""></label></div><p class="cont" style="font-size:.8rem;color:#777">Se preencher, o prazo da empresa será atualizado.</p><div class="toolbar"><button type="submit" class="btn">📧 Enviar cobrança</button> <button type="button" class="btn ghost" onclick="fechar()">Cancelar</button></div></form>');
+      return true; }
     case 'portal-cobrar-todas': { await portalLinks(true); var pn2 = portalNotificacoes(); var comEmail = pn2.atrasadas.filter(function(x){ var emp = empDe(x.empresaId); return emp && emp.email && PLINKS && PLINKS[x.empresaId]; }); if(!comEmail.length){ toast('Nenhuma empresa atrasada com e-mail e link ativo.', true); return true; }
       if(!confirm('Enviar cobrança por e-mail para ' + comEmail.length + ' empresa(s) com prazo vencido?')) return true;
       var ok2 = 0, err2 = 0; for(var ci = 0; ci < comEmail.length; ci++){ try{ var ce = comEmail[ci]; await api('portalAviso', {empresaId:ce.empresaId, tipo:'pend', url:urlPortal(PLINKS[ce.empresaId].token)}); ok2++; }catch(ex){ err2++; } }
@@ -6313,7 +6319,28 @@ async function acao23(a, el){
   }
   return false;
 }
-
+async function portalCobrarSalvar(f){
+  var eid = f.dataset.id;
+  var novoPrazo = (f.elements.novoPrazo || {}).value || '';
+  var emp = empDe(eid);
+  if(!emp){ toast('Empresa não encontrada', true); fechar(); return; }
+  await portalLinks(true);
+  var lk = PLINKS && PLINKS[eid];
+  if(!lk){ toast('Empresa sem link do portal ativo.', true); fechar(); return; }
+  /* atualizar prazo se preenchido */
+  if(novoPrazo){
+    emp.prazoEnvio = novoPrazo;
+    await api('salvar', {aba:'Empresas', linha:Object.assign({}, emp, {prazoEnvio:novoPrazo})});
+  }
+  /* enviar e-mail de cobrança */
+  await api('portalAviso', {empresaId:eid, tipo:'pend', url:urlPortal(lk.token)});
+  fechar();
+  _SC = {};
+  await recarregarLeve();
+  pintarTopo();
+  render();
+  toast('Cobrança enviada para ' + emp.email + (novoPrazo ? ' — novo prazo: ' + brData(novoPrazo) : ''));
+}
 
 /* v23c: certificado e prova respondida, vinculados ao cadastro do colaborador */
 function provaBotoes(p){
@@ -9037,6 +9064,7 @@ document.addEventListener('submit', e => {
   else if(f.id === 'frm-estk') estkMovSalvar(f);
   else if(f.id === 'frm-emp-vinc') empVincularObraSalvar(f);
   else if(f.id === 'frm-alerta-cfg') alertaConfigSalvar(f);
+  else if(f.id === 'frm-portal-cobrar') portalCobrarSalvar(f);
   else if(f.id === 'lancf') salvarLanc(f);
   else if(f.id === 'inspf') salvarInspecao(f);
   else if(f.id === 'inspr') salvarResolucao(f);
