@@ -443,7 +443,7 @@ async function apiRaw(acao, extra={}){
 }
 function aplicarDados(d){
   EU = d.eu; delete d.eu; DB = d;
-  ['Indicadores','Documentos','Funcionarios','EPIs','RegistrosSeg','BaseIA','Desvios','Ocorrencias','Auditorias5S','Normas','AvaliacoesTST','Terceiros','Empresas','TercDocs','DocsEmpresa','FuncDocs','RotinaModelos','RotinaRegs','Atividades','InspCampo','LiberacoesExc','Campanhas','Reunioes','Equipe','TiposAchado','Maquinas','Programas','Advertencias','Provas','OcorrEmp','DocsRecebidos','Pendencias','ObraApont','ObraFotos','ObraExtintores','Tratativas'].forEach(a => { DB[a] = DB[a] || []; });
+  ['Indicadores','Documentos','Funcionarios','EPIs','RegistrosSeg','BaseIA','Desvios','Ocorrencias','Auditorias5S','Normas','AvaliacoesTST','Terceiros','Empresas','TercDocs','DocsEmpresa','FuncDocs','RotinaModelos','RotinaRegs','Atividades','InspCampo','LiberacoesExc','Campanhas','Reunioes','Equipe','TiposAchado','Maquinas','Programas','Advertencias','Provas','OcorrEmp','DocsRecebidos','Pendencias','ObraApont','ObraFotos','ObraExtintores','Tratativas','EstoqueEPI','MovEstoqueEPI'].forEach(a => { DB[a] = DB[a] || []; });
   DB.NormasInfo = DB.NormasInfo || {};
   (DB.Auditorias5S || []).forEach(function(r){ if(!r.mes && r.data) r.mes = r.data; if(!r.data && r.mes) r.data = r.mes; });
 }
@@ -1328,6 +1328,58 @@ MOD.EPIs = {
   ordem:(a,b) => b.data.localeCompare(a.data),
   padrao:() => ({funcId:FICHA, data:hojeISO(), qtd:'1', motivo:'Entrega inicial', assinado:'Sim'})
 };
+/* ── Estoque de EPI (central) ── */
+MOD.EstoqueEPI = {
+  nome:'Itens em estoque de EPI', sing:'item de estoque',
+  campos:[
+    {k:'epi',l:'EPI',t:'text',list:EPI_LISTA,req:1},
+    {k:'ca',l:'Nº do CA',t:'text',req:1},
+    {k:'tamanho',l:'Tamanho',t:'text',ph:'Ex.: P, M, G, GG, 38, 42'},
+    {k:'cor',l:'Cor',t:'text',ph:'Ex.: Preto, Azul'},
+    {k:'qtdAtual',l:'Quantidade atual',t:'num',req:1},
+    {k:'qtdMinima',l:'Estoque mínimo (alerta)',t:'num',ph:'Ex.: 10'},
+    {k:'validade',l:'Validade do lote',t:'date'},
+    {k:'obs',l:'Observações',t:'textarea'}
+  ],
+  cols:[
+    {l:'EPI', f:function(r){ return '<b>' + esc(r.epi) + '</b>'; }}, 'ca',
+    {l:'Tamanho', f:function(r){ return esc(r.tamanho || '—'); }},
+    {l:'Cor', f:function(r){ return esc(r.cor || '—'); }},
+    {l:'Qtd', f:function(r){
+      var q = num(r.qtdAtual), mn = num(r.qtdMinima);
+      var cor = q <= 0 ? 'bad' : (mn > 0 && q <= mn) ? 'warn' : 'ok';
+      return chip(String(q), cor);
+    }},
+    {l:'Validade', f:function(r){ return r.validade ? esc(brData(r.validade)) + (r.validade < hojeISO() ? ' ' + chip('Vencido','bad') : '') : '—'; }}
+  ],
+  ordem:function(a,b){ return (a.epi + a.ca).localeCompare(b.epi + b.ca); },
+  padrao:function(){ return {qtdAtual:'0', qtdMinima:'5'}; }
+};
+MOD.MovEstoqueEPI = {
+  nome:'Movimentações de estoque EPI', sing:'movimentação',
+  campos:[
+    {k:'data',l:'Data',t:'date',req:1},
+    {k:'tipo',l:'Tipo',t:'select',opts:['Entrada','Saída','Ajuste'],req:1},
+    {k:'estoqueId',t:'hidden'},
+    {k:'qtd',l:'Quantidade',t:'num',req:1},
+    {k:'destino',l:'Destino / Origem',t:'text',ph:'Ex.: Compra NF 1234, Ajuste inventário'},
+    {k:'funcNome',l:'Funcionário (se entrega)',t:'text',ph:'Nome do funcionário'},
+    {k:'obra',l:'Obra',t:'obra'},
+    {k:'nf',l:'Nota fiscal / referência',t:'text'},
+    {k:'obs',l:'Observações',t:'textarea'}
+  ],
+  cols:[
+    {l:'Data', f:function(r){ return esc(brData(r.data)); }},
+    {l:'Tipo', f:function(r){ return chip(r.tipo, r.tipo === 'Entrada' ? 'ok' : r.tipo === 'Saída' ? 'warn' : 'info'); }},
+    {l:'Item', f:function(r){ var e = (DB.EstoqueEPI || []).find(function(x){ return x.id === r.estoqueId; }); return e ? esc(e.epi + ' CA ' + (e.ca || '?')) : '—'; }},
+    {l:'Qtd', f:function(r){ return esc(r.qtd); }},
+    {l:'Destino', f:function(r){ return esc(r.funcNome || r.destino || '—'); }},
+    {l:'Obra', f:function(r){ return esc(r.obra || '—'); }},
+    'nf'
+  ],
+  ordem:function(a,b){ return String(b.data).localeCompare(String(a.data)); },
+  padrao:function(){ return {data:hojeISO(), tipo:'Entrada', qtd:'1'}; }
+};
 MOD.RegistrosSeg = {
   nome:'Registros de segurança', sing:'registro de segurança', semFiltro:1,
   nota:'Pontuação interna do funcionário: reconhecimentos somam e advertências subtraem. Ao escolher o tipo, o sistema sugere os pontos, e você pode ajustar. Defina com o RH a regra que a Machine vai adotar.',
@@ -1686,7 +1738,21 @@ async function epiLoteSalvar(btn, funcId){
   if(!linhas.length){ toast('Escreva ao menos um EPI.', true); return; }
   if(!/^\d{4}-\d{2}-\d{2}$/.test(data)){ toast('Informe a data da entrega.', true); return; }
   btn.disabled = true; btn.textContent = 'Salvando…';
-  try{ await api('salvarLote', {aba:'EPIs', linhas}); await recarregarLeve(); fechar(); render(); toast(linhas.length + ' EPI(s) lançado(s)'); }
+  try{
+    await api('salvarLote', {aba:'EPIs', linhas});
+    /* desconto automático do estoque */
+    var estkAtual = [];
+    linhas.forEach(function(l){
+      var est = (DB.EstoqueEPI || []).find(function(e){ return sem2(e.epi) === sem2(l.epi) && e.ca === l.ca && num(e.qtdAtual) > 0; });
+      if(est && estkAtual.indexOf(est.id) < 0){
+        var q = Math.min(num(l.qtd) || 1, num(est.qtdAtual));
+        if(q > 0) estkAtual.push(est.id);
+        est.qtdAtual = String(num(est.qtdAtual) - q);
+        try{ api('salvar', {aba:'EstoqueEPI', linha:Object.assign({}, est)}); var f = funcDe(l.funcId); api('salvar', {aba:'MovEstoqueEPI', linha:{id:novoId(), data:l.data, tipo:'Saída', estoqueId:est.id, qtd:String(q), destino:'Entrega de EPI', funcNome:f ? f.nome : '', funcId:l.funcId, obra:''}}); }catch(e){}
+      }
+    });
+    await recarregarLeve(); fechar(); render(); toast(linhas.length + ' EPI(s) lançado(s)');
+  }
   catch(err){ toast(err.message, true); btn.disabled = false; btn.textContent = 'Salvar entrega'; }
 }
 function urlAssinar(token){ return location.href.split('#')[0].split('?')[0].replace(/[^\/]*$/, '') + 'assinar.html?t=' + token + '&a=' + encodeURIComponent(API_URL); }
@@ -2156,6 +2222,14 @@ async function salvarForm(f){
     const dvs = {}; Object.keys(linha).forEach(k => { if(/^dv_/.test(k)){ dvs[k] = linha[k]; delete linha[k]; } });
     const rs = await api('salvar', {aba, linha});
     if(aba === 'Terceiros') await salvarDocsTrab(linha.id || rs, dvs);
+    /* desconto automático do estoque ao lançar EPI individual */
+    if(aba === 'EPIs' && !id && linha.epi && linha.funcId){
+      var est = (DB.EstoqueEPI || []).find(function(e){ return sem2(e.epi) === sem2(linha.epi) && e.ca === (linha.ca || '') && num(e.qtdAtual) > 0; });
+      if(est){
+        var q = Math.min(num(linha.qtd) || 1, num(est.qtdAtual));
+        if(q > 0){ est.qtdAtual = String(num(est.qtdAtual) - q); var _f = funcDe(linha.funcId); try{ api('salvar', {aba:'EstoqueEPI', linha:Object.assign({}, est)}); api('salvar', {aba:'MovEstoqueEPI', linha:{id:novoId(), data:linha.data, tipo:'Saída', estoqueId:est.id, qtd:String(q), destino:'Entrega de EPI', funcNome:_f ? _f.nome : '', funcId:linha.funcId, obra:''}}); }catch(e){} }
+      }
+    }
     recarregarLeve();
     fechar(); toast('Salvo com sucesso'); render();
     if(aba === 'Funcionarios' && !id && podeMod('Funcionarios') && funcDe(linha.id || rs)) treinModal(linha.id || rs, true);
@@ -5073,13 +5147,13 @@ async function backupAgora(btn){
 const NAVS = [['dash','Visão geral'],['acoes','Central de ações'],['ind','Indicadores'],['lanc','Lançamentos gerais'],['obras','Obras'],['contr','Contratos'],['docm','Documentação mensal'],['gest','Gestão e registros'],['tst','Avaliação TST'],['minha','Minha avaliação'],['ia','IA externa (dúvidas)'],['adm','Administração']];
 // grupo único "Gestão e registros" com sub-abas (antes eram abas soltas no menu)
 const HUBS = {
-  gest:[['rot','Rotina diária'],['reu','Reuniões e atas'],['adv','Advertências'],['s5','5S mensal'],['desv','Desvios (análise)'],['bibdoc','Biblioteca'],['norm','Normas e legislação'],['prog','PGR / PCMSO por obra'],['ger','Gestão SST'],['camp','Campanhas'],['ocor','Ocorrências'],['pir','Pirâmide de Bird']]
+  gest:[['rot','Rotina diária'],['reu','Reuniões e atas'],['adv','Advertências'],['s5','5S mensal'],['desv','Desvios (análise)'],['estk','Estoque EPI'],['bibdoc','Biblioteca'],['norm','Normas e legislação'],['prog','PGR / PCMSO por obra'],['ger','Gestão SST'],['camp','Campanhas'],['ocor','Ocorrências'],['pir','Pirâmide de Bird']]
 };
 const HUB_ADMIN = {ger:1, camp:1};   // sub-abas só do administrador
 let SUBV = {gest:'rot'};
 // usuários já cadastrados com as chaves antigas continuam vendo as sub-abas correspondentes
 const ABA_COMPAT = {bib:['bibdoc'], ocor:['ocor','pir'], sst:['norm','prog','ger','camp'], insp:['obras'], terc:['obras'], func:['obras']};
-const ALIAS = {prog:['gest','prog'], pir:['gest','pir'], norm:['gest','norm'], ger:['gest','ger'], camp:['gest','camp'], ocor:['gest','ocor'], bib:['gest','bibdoc'], reu:['gest','reu'], rot:['gest','rot'], adv:['gest','adv'], s5:['gest','s5'], desv:['gest','desv'], sst:['gest','norm'], bibdoc:['gest','bibdoc']};   // atalhos antigos continuam funcionando
+const ALIAS = {prog:['gest','prog'], pir:['gest','pir'], norm:['gest','norm'], ger:['gest','ger'], camp:['gest','camp'], ocor:['gest','ocor'], bib:['gest','bibdoc'], reu:['gest','reu'], rot:['gest','rot'], adv:['gest','adv'], s5:['gest','s5'], desv:['gest','desv'], sst:['gest','norm'], bibdoc:['gest','bibdoc'], estk:['gest','estk']};   // atalhos antigos continuam funcionando
 /* =====================================================================
    v22: modelos para imprimir (lista de presença, APRs, checklists, PT, inspeção de EPI, FM-032)
    ===================================================================== */
@@ -7231,12 +7305,165 @@ async function tercImportGo(){
     await recarregarLeve(); fechar(); render(); toast(linhas.length + ' trabalhador(es) importado(s). Agora complete os treinamentos e as datas no sistema.');
   }catch(e){ toast('Erro ao importar: ' + e.message, true); if(btn){ btn.disabled = false; btn.textContent = 'Confirmar importação'; } }
 }
+/* ── Estoque EPI — tela completa ── */
+var ESTK_SUB = 'painel'; /* painel | mov */
+function vEstoqueEPI(){
+  var pode = podeEditar();
+  var subs = [['painel','Painel do estoque'],['mov','Movimentações']];
+  var abas = '<div class="toolbar" style="margin-bottom:10px">' + subs.map(function(x){ return '<button class="btn ' + (ESTK_SUB === x[0] ? '' : 'ghost') + '" data-act="estk-sub" data-s="' + x[0] + '">' + x[1] + '</button>'; }).join('') + '</div>';
+  if(ESTK_SUB === 'mov') return abas + vEstoqueEPIMov();
+  return abas + vEstoqueEPIPainel();
+}
+function vEstoqueEPIPainel(){
+  var pode = podeEditar();
+  var itens = (DB.EstoqueEPI || []).slice().sort(function(a,b){ return (a.epi + a.ca).localeCompare(b.epi + b.ca); });
+  /* alertas */
+  var zerados = itens.filter(function(e){ return num(e.qtdAtual) <= 0; });
+  var baixos = itens.filter(function(e){ var q = num(e.qtdAtual), mn = num(e.qtdMinima); return q > 0 && mn > 0 && q <= mn; });
+  var vencidos = itens.filter(function(e){ return e.validade && e.validade < hojeISO(); });
+  var alertHTML = '';
+  if(zerados.length) alertHTML += '<div class="alert bad">⚠ ' + zerados.length + ' item(ns) com estoque zerado</div>';
+  if(baixos.length) alertHTML += '<div class="alert warn">⚠ ' + baixos.length + ' item(ns) abaixo do mínimo</div>';
+  if(vencidos.length) alertHTML += '<div class="alert warn">⚠ ' + vencidos.length + ' item(ns) com validade vencida</div>';
+  /* KPIs */
+  var totalItens = itens.length;
+  var totalUnid = itens.reduce(function(t,e){ return t + num(e.qtdAtual); }, 0);
+  /* tabela */
+  var linhas = itens.map(function(e){
+    var q = num(e.qtdAtual), mn = num(e.qtdMinima);
+    var corQ = q <= 0 ? 'bad' : (mn > 0 && q <= mn) ? 'warn' : 'ok';
+    var valSt = e.validade ? (e.validade < hojeISO() ? chip('Vencido','bad') : esc(brData(e.validade))) : '—';
+    return '<tr>'
+      + '<td><b>' + esc(e.epi) + '</b></td>'
+      + '<td>' + esc(e.ca || '—') + '</td>'
+      + '<td>' + esc(e.tamanho || '—') + '</td>'
+      + '<td>' + esc(e.cor || '—') + '</td>'
+      + '<td>' + chip(String(q), corQ) + '</td>'
+      + '<td>' + (mn > 0 ? esc(String(mn)) : '—') + '</td>'
+      + '<td>' + valSt + '</td>'
+      + '<td>'
+        + (pode ? '<button class="btn ghost sm" data-act="estk-entrada" data-id="' + esc(e.id) + '">+ Entrada</button> ' : '')
+        + (pode ? '<button class="btn ghost sm" data-act="estk-saida" data-id="' + esc(e.id) + '">- Saída</button> ' : '')
+        + (pode ? '<button class="btn ghost sm" data-act="editar" data-aba="EstoqueEPI" data-id="' + esc(e.id) + '">Editar</button> ' : '')
+        + (pode ? '<button class="btn ghost sm" data-act="excluir" data-aba="EstoqueEPI" data-id="' + esc(e.id) + '">Excluir</button> ' : '')
+        + '<button class="btn ghost sm" data-act="estk-hist" data-id="' + esc(e.id) + '">Histórico</button>'
+      + '</td></tr>';
+  }).join('');
+  return '<h2>Estoque de EPI — Controle Central</h2>'
+    + '<div class="nota">Controle centralizado de EPIs. Cadastre os itens, registre entradas e saídas. Ao entregar EPI a um funcionário, o sistema desconta automaticamente do estoque.</div>'
+    + (alertHTML ? '<div style="margin-bottom:10px">' + alertHTML + '</div>' : '')
+    + '<div class="grid" style="margin-bottom:14px">'
+      + kpi('Itens cadastrados', totalItens, 'tipos de EPI')
+      + kpi('Unidades em estoque', totalUnid, 'total geral')
+      + kpi('Estoque zerado', zerados.length, '', zerados.length ? 'bad' : 'ok')
+      + kpi('Abaixo do mínimo', baixos.length, '', baixos.length ? 'warn' : 'ok')
+    + '</div>'
+    + '<div class="toolbar">' + (pode ? '<button class="btn" data-act="novo" data-aba="EstoqueEPI">+ Novo item no estoque</button>' : '') + '</div>'
+    + '<div class="card">' + (itens.length ? '<table class="crud"><thead><tr><th>EPI</th><th>CA</th><th>Tamanho</th><th>Cor</th><th>Qtd</th><th>Mínimo</th><th>Validade</th><th></th></tr></thead><tbody>' + linhas + '</tbody></table>' : '<p class="vazio">Nenhum item cadastrado no estoque.</p>') + '</div>';
+}
+function vEstoqueEPIMov(){
+  var pode = podeEditar();
+  var movs = (DB.MovEstoqueEPI || []).slice().sort(function(a,b){ return String(b.data).localeCompare(String(a.data)); });
+  var linhas = movs.map(function(r){
+    var e = (DB.EstoqueEPI || []).find(function(x){ return x.id === r.estoqueId; });
+    var itemNome = e ? esc(e.epi + ' — CA ' + (e.ca || '?') + (e.tamanho ? ' (' + e.tamanho + ')' : '')) : '—';
+    var destTxt = r.funcNome ? esc(r.funcNome) : esc(r.destino || '—');
+    return '<tr>'
+      + '<td>' + esc(brData(r.data)) + '</td>'
+      + '<td>' + chip(r.tipo, r.tipo === 'Entrada' ? 'ok' : r.tipo === 'Saída' ? 'warn' : 'info') + '</td>'
+      + '<td>' + itemNome + '</td>'
+      + '<td>' + esc(r.qtd) + '</td>'
+      + '<td>' + destTxt + '</td>'
+      + '<td>' + esc(r.obra || '—') + '</td>'
+      + '<td>' + esc(r.nf || '—') + '</td>'
+      + '<td>' + (pode ? '<button class="btn ghost sm" data-act="excluir" data-aba="MovEstoqueEPI" data-id="' + esc(r.id) + '">Excluir</button>' : '') + '</td>'
+      + '</tr>';
+  }).join('');
+  return '<h2>Movimentações de Estoque EPI</h2>'
+    + '<div class="nota">Histórico de todas as entradas e saídas do estoque de EPI.</div>'
+    + '<div class="card">' + (movs.length ? '<table class="crud"><thead><tr><th>Data</th><th>Tipo</th><th>Item</th><th>Qtd</th><th>Destino/Origem</th><th>Obra</th><th>NF</th><th></th></tr></thead><tbody>' + linhas + '</tbody></table>' : '<p class="vazio">Nenhuma movimentação registrada.</p>') + '</div>';
+}
+/* ── Estoque EPI: modal de entrada/saída rápida ── */
+function estkMovModal(estoqueId, tipo){
+  var e = (DB.EstoqueEPI || []).find(function(x){ return x.id === estoqueId; });
+  if(!e){ toast('Item não encontrado.', true); return; }
+  var titulo = tipo === 'Entrada' ? 'Entrada no estoque' : 'Saída do estoque';
+  var funcOpts = (DB.Funcionarios || []).filter(function(f){ return f.status === 'Ativo'; }).sort(function(a,b){ return a.nome.localeCompare(b.nome); });
+  var obraOpts = obrasNomes();
+  var saida = tipo === 'Saída';
+  $('#modal').innerHTML = '<div class="box"><h3>' + esc(titulo) + ' — ' + esc(e.epi) + ' (CA ' + esc(e.ca || '?') + ')</h3>'
+    + '<p class="cont">Estoque atual: <b>' + esc(String(num(e.qtdAtual))) + '</b>' + (e.tamanho ? ' | Tamanho: ' + esc(e.tamanho) : '') + (e.cor ? ' | Cor: ' + esc(e.cor) : '') + '</p>'
+    + '<form id="frm-estk" data-eid="' + esc(estoqueId) + '" data-tipo="' + esc(tipo) + '"><div class="fgrid">'
+    + '<label><span>Data</span><input name="data" type="date" value="' + hojeISO() + '" required></label>'
+    + '<label><span>Quantidade</span><input name="qtd" type="number" min="1" value="1" required></label>'
+    + (saida ? '<label><span>Funcionário</span><select name="funcId"><option value="">— nenhum —</option>' + funcOpts.map(function(f){ return '<option value="' + esc(f.id) + '">' + esc(f.nome) + '</option>'; }).join('') + '</select></label>' : '')
+    + (saida ? '<label><span>Obra</span><select name="obra"><option value="">— nenhuma —</option>' + obraOpts.map(function(o){ return '<option>' + esc(o) + '</option>'; }).join('') + '</select></label>' : '')
+    + '<label><span>' + (saida ? 'Motivo da saída' : 'Origem / Fornecedor') + '</span><input name="destino" type="text" placeholder="' + (saida ? 'Ex.: Entrega, Perda, Devolvido' : 'Ex.: Compra, Doação, Transferência') + '"></label>'
+    + '<label><span>Nota fiscal / referência</span><input name="nf" type="text"></label>'
+    + '<label class="wide"><span>Observações</span><textarea name="obs" rows="2"></textarea></label>'
+    + '</div><div class="acts"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button class="btn" type="submit">Confirmar</button></div></form></div>';
+  $('#modal').classList.remove('hidden');
+}
+async function estkMovSalvar(form){
+  var estoqueId = form.dataset.eid, tipo = form.dataset.tipo;
+  var fd = new FormData(form);
+  var qtd = num(fd.get('qtd'));
+  if(qtd <= 0){ toast('Quantidade deve ser maior que zero.', true); return; }
+  var e = (DB.EstoqueEPI || []).find(function(x){ return x.id === estoqueId; });
+  if(!e){ toast('Item não encontrado.', true); return; }
+  if(tipo === 'Saída' && qtd > num(e.qtdAtual)){ toast('Quantidade maior que o estoque disponível (' + num(e.qtdAtual) + ').', true); return; }
+  /* calcular novo saldo */
+  var novoSaldo = tipo === 'Entrada' ? num(e.qtdAtual) + qtd : num(e.qtdAtual) - qtd;
+  /* registrar movimentação */
+  var funcId = fd.get('funcId') || '';
+  var funcNome = '';
+  if(funcId){ var f = funcDe(funcId); funcNome = f ? f.nome : ''; }
+  var mov = {id:novoId(), data:fd.get('data'), tipo:tipo, estoqueId:estoqueId, qtd:String(qtd), destino:fd.get('destino'), funcNome:funcNome, funcId:funcId, obra:fd.get('obra') || '', nf:fd.get('nf'), obs:fd.get('obs')};
+  var btn = form.querySelector('button[type=submit]');
+  btn.disabled = true; btn.textContent = 'Salvando…';
+  try{
+    await api('salvar', {aba:'MovEstoqueEPI', linha:mov});
+    /* atualizar saldo do item */
+    var itemAtualizado = Object.assign({}, e, {qtdAtual:String(novoSaldo)});
+    await api('salvar', {aba:'EstoqueEPI', linha:itemAtualizado});
+    /* se saída para funcionário, lançar entrega de EPI na ficha */
+    if(tipo === 'Saída' && funcId){
+      var entrega = {id:novoId(), funcId:funcId, data:fd.get('data'), epi:e.epi, ca:e.ca || '', qtd:String(qtd), validade:e.validade || '', motivo:'Entrega do estoque', assinado:'Não'};
+      await api('salvar', {aba:'EPIs', linha:entrega});
+    }
+    await recarregarLeve(); _SC = {}; fechar(); render();
+    toast(tipo + ' registrada: ' + qtd + ' unid. de ' + e.epi + '. Novo saldo: ' + novoSaldo);
+  }catch(err){ btn.disabled = false; btn.textContent = 'Confirmar'; toast(err.message || 'Erro ao salvar.', true); }
+}
+/* ── Estoque EPI: histórico de um item ── */
+function estkHistorico(estoqueId){
+  var e = (DB.EstoqueEPI || []).find(function(x){ return x.id === estoqueId; });
+  if(!e){ toast('Item não encontrado.', true); return; }
+  var movs = (DB.MovEstoqueEPI || []).filter(function(m){ return m.estoqueId === estoqueId; }).sort(function(a,b){ return String(b.data).localeCompare(String(a.data)); });
+  var linhas = movs.map(function(r){
+    return '<tr><td>' + esc(brData(r.data)) + '</td><td>' + chip(r.tipo, r.tipo === 'Entrada' ? 'ok' : r.tipo === 'Saída' ? 'warn' : 'info') + '</td><td>' + esc(r.qtd) + '</td><td>' + esc(r.funcNome || r.destino || '—') + '</td><td>' + esc(r.obra || '—') + '</td><td>' + esc(r.nf || '—') + '</td></tr>';
+  }).join('');
+  /* entregas de EPI vinculadas (via CA) */
+  var entregas = (DB.EPIs || []).filter(function(ep){ return ep.ca === e.ca && ep.epi === e.epi; }).sort(function(a,b){ return String(b.data).localeCompare(String(a.data)); });
+  var linEnt = entregas.map(function(ep){
+    var f = funcDe(ep.funcId);
+    return '<tr><td>' + esc(brData(ep.data)) + '</td><td>' + (f ? esc(f.nome) : '—') + '</td><td>' + esc(ep.qtd || '1') + '</td><td>' + esc(ep.motivo || '—') + '</td></tr>';
+  }).join('');
+  $('#modal').innerHTML = '<div class="box wide-box"><h3>Histórico — ' + esc(e.epi) + ' (CA ' + esc(e.ca || '?') + ')</h3>'
+    + '<p class="cont">Estoque atual: <b>' + num(e.qtdAtual) + '</b>' + (e.tamanho ? ' | Tamanho: ' + esc(e.tamanho) : '') + (e.cor ? ' | Cor: ' + esc(e.cor) : '') + '</p>'
+    + '<h4>Movimentações de estoque</h4>'
+    + (movs.length ? '<table class="crud"><thead><tr><th>Data</th><th>Tipo</th><th>Qtd</th><th>Destino/Origem</th><th>Obra</th><th>NF</th></tr></thead><tbody>' + linhas + '</tbody></table>' : '<p class="vazio">Nenhuma movimentação.</p>')
+    + '<h4 style="margin-top:14px">Entregas a funcionários (mesmo EPI + CA)</h4>'
+    + (entregas.length ? '<table class="crud"><thead><tr><th>Data</th><th>Funcionário</th><th>Qtd</th><th>Motivo</th></tr></thead><tbody>' + linEnt + '</tbody></table>' : '<p class="vazio">Nenhuma entrega registrada.</p>')
+    + '<div class="acts"><button class="btn ghost" data-act="fechar">Fechar</button></div></div>';
+  $('#modal').classList.remove('hidden');
+}
 function subsHub(h){ return HUBS[h].filter(x => abaVisivel(x[0])); }
 function vHub(h){
   const subs = subsHub(h); if(!subs.length) return '<p class="vazio">Nenhum item liberado para o seu usuário.</p>'; if(!subs.some(x => x[0] === SUBV[h])) SUBV[h] = subs[0][0];
   const s = SUBV[h];
   const abas = subs.length > 1 ? `<div class="toolbar">${subs.map(x => `<button class="btn ${s === x[0] ? '' : 'ghost'}" data-act="hub" data-h="${h}" data-s="${x[0]}">${esc(x[1])}</button>`).join('')}</div>` : '';
-  const C = {ocor:vOcor, pir:vPir, norm:vNormas, ger:vGer, camp:vCamp, usr:vAdm, bibdoc:vBib, mod:vMod, cur:vCur, prog:vProg, rot:vRotina, reu:vReu, adv:vAdv, s5:v5s, desv:vDesv};
+  const C = {ocor:vOcor, pir:vPir, norm:vNormas, ger:vGer, camp:vCamp, usr:vAdm, bibdoc:vBib, mod:vMod, cur:vCur, prog:vProg, rot:vRotina, reu:vReu, adv:vAdv, s5:v5s, desv:vDesv, estk:vEstoqueEPI};
   return abas + C[s]();
 }
 /* ===================== Central de ações (cockpit ágil) =====================
@@ -8023,6 +8250,10 @@ document.addEventListener('click', async e => {
     else if(a==='chart-pref-save'){ lerChartModal(); salvarChartPref(); fechar(); galAtualizar(); toast('Gráficos atualizados'); }
     else if(a==='chart-reset'){ CHARTPREF = {tipos:{}, ocultos:[], ordem:[]}; salvarChartPref(); fechar(); galAtualizar(); toast('Gráficos no padrão'); }
     else if(a==='hub'){ SUBV[el.dataset.h] = el.dataset.s; render(); window.scrollTo(0,0); }
+    else if(a==='estk-sub'){ ESTK_SUB = el.dataset.s; render(); }
+    else if(a==='estk-entrada') estkMovModal(el.dataset.id, 'Entrada');
+    else if(a==='estk-saida') estkMovModal(el.dataset.id, 'Saída');
+    else if(a==='estk-hist') estkHistorico(el.dataset.id);
     else if(a==='contr-sub'){ CONTR_SUB = el.dataset.s; CONTR_EMP_FICHA = null; render(); }
     else if(a==='contr-filtro-st'){ CONTR_FILTRO_STATUS = el.dataset.fv; render(); }
     else if(a==='contr-filtro-terc'){ CONTR_FILTRO_TERC = el.dataset.fv; render(); }
@@ -8372,6 +8603,7 @@ document.addEventListener('submit', e => {
   if(f.id === 'login-f') doLogin(f);
   else if(f.id === 'senha-f') doSenha(f);
   else if(f.id === 'frm') salvarForm(f);
+  else if(f.id === 'frm-estk') estkMovSalvar(f);
   else if(f.id === 'lancf') salvarLanc(f);
   else if(f.id === 'inspf') salvarInspecao(f);
   else if(f.id === 'inspr') salvarResolucao(f);
