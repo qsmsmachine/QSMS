@@ -1422,6 +1422,7 @@ MOD.Funcionarios = {
     {k:'obrasExtra',l:'Obras adicionais (se atua em mais de uma)',t:'funcObras'},
     {k:'admissao',l:'Admissão',t:'date'},
     {k:'status',l:'Situação',t:'select',opts:['Ativo','Afastado','Férias','Desligado'],req:1},
+    {k:'desligamento',l:'Data de desligamento / encerramento de contrato',t:'date'},
     {k:'vinculo',l:'Vínculo',t:'select',opts:['CLT','PJ/MEI'],req:1},
     {k:'atividade',l:'Descrição da atividade do cargo (vai na Ordem de Serviço)',t:'textarea'},
     {k:'asoData',l:'ASO — data de realização',t:'date'},
@@ -1675,7 +1676,7 @@ function termoDesligHTML(f, epis, o){
     + [{},{},{}].map(function(){ return '<tr style="height:26px"><td></td><td></td><td></td><td></td></tr>'; }).join('') + '</tbody></table>';
   return docBase('Termo de Desligamento — Entrega e Devolução de EPIs',
     'NR-06 – Equipamento de Proteção Individual',
-    kv([['Funcionário', f.nome], ['Matrícula', f.matricula], ['Função', f.funcao], ['Obra', obrasDoFunc(f).join(', ') || f.obra], ['Admissão', dataBR(f.admissao)], ['Tamanhos', f.tamanhos], ['Data do desligamento', blank ? '' : hoje]])
+    kv([['Funcionário', f.nome], ['Matrícula', f.matricula], ['Função', f.funcao], ['Vínculo', f.vinculo], ['Obra', obrasDoFunc(f).join(', ') || f.obra], ['Admissão', dataBR(f.admissao)], ['Tamanhos', f.tamanhos], ['Data do desligamento', blank ? '' : (dataBR(f.desligamento) || hoje)]])
     + sec('1. Histórico de EPIs entregues durante o contrato', tabEnt)
     + sec('2. EPIs devolvidos no desligamento', tabDev)
     + sec('3. EPIs não devolvidos', tabNaoDev)
@@ -1793,7 +1794,7 @@ function vFicha(){
     <td>${pode ? `<button class="btn ghost sm" data-act="editar" data-aba="EPIs" data-id="${esc(e.id)}">Editar</button> <button class="btn ghost sm" data-act="excluir" data-aba="EPIs" data-id="${esc(e.id)}">Excluir</button>` : ''}</td></tr>`).join('');
   return `<a class="back" data-act="ficha-voltar" style="cursor:pointer">← Voltar à lista</a>
   <h2 style="margin-top:4px;font-size:1.3rem;text-transform:none;letter-spacing:0;border:0">${esc(f.nome)}</h2>
-  <p class="cont" style="margin:0 0 12px">${esc(f.funcao || 'Função não informada')} • ${obrasDoFunc(f).map(function(x){ return esc(x); }).join(', ') || 'Sem obra'}${f.centroCusto ? ' • C.Custo: ' + esc(f.centroCusto) : ''} • Matrícula ${esc(f.matricula || '—')} • Admissão ${esc(brData(f.admissao) || '—')} • ${chip(f.status, f.status === 'Ativo' ? 'ok' : 'warn')} ${chip(f.vinculo || 'CLT', f.vinculo === 'PJ/MEI' ? 'info' : '')}${f.tamanhos ? ' • ' + esc(f.tamanhos) : ''}${obrasDoGestor(f.id).length ? ' • ' + chip('Gestor de ' + obrasDoGestor(f.id).map(function(o){ return o.nome; }).join(', '), 'info') : ''}</p>
+  <p class="cont" style="margin:0 0 12px">${esc(f.funcao || 'Função não informada')} • ${obrasDoFunc(f).map(function(x){ return esc(x); }).join(', ') || 'Sem obra'}${f.centroCusto ? ' • C.Custo: ' + esc(f.centroCusto) : ''} • Matrícula ${esc(f.matricula || '—')} • Admissão ${esc(brData(f.admissao) || '—')}${f.desligamento ? ' • Desligamento ' + esc(brData(f.desligamento)) : ''} • ${chip(f.status, f.status === 'Ativo' ? 'ok' : 'warn')} ${chip(f.vinculo || 'CLT', f.vinculo === 'PJ/MEI' ? 'info' : '')}${f.tamanhos ? ' • ' + esc(f.tamanhos) : ''}${obrasDoGestor(f.id).length ? ' • ' + chip('Gestor de ' + obrasDoGestor(f.id).map(function(o){ return o.nome; }).join(', '), 'info') : ''}</p>
   <div class="toolbar">${pode ? `<button class="btn" data-act="treino-abrir" data-id="${esc(f.id)}">Aplicar treinamentos e gerar certificados</button><button class="btn" data-act="os-abrir" data-id="${esc(f.id)}">Gerar Ordem de Serviço</button><button class="btn ghost" data-act="editar" data-aba="Funcionarios" data-id="${esc(f.id)}">Editar cadastro</button>` : ''}</div>
   <div class="grid">
     ${kpi('ASO', aso, f.asoVenc ? 'Vence em ' + brData(f.asoVenc) : 'Informe a data no cadastro', corAso(aso))}
