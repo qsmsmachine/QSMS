@@ -1032,6 +1032,124 @@ async function baixarDocsEmpresa(empresaId){
   setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
   toast('Download concluído: ' + baixados + ' arquivo(s)' + (erros ? ', ' + erros + ' erro(s)' : '') + '.');
 }
+/* ── Baixar todas as fotos de uma obra (aba Fotos) ── */
+async function baixarFotosObra(obra){
+  if(typeof JSZip === 'undefined'){ toast('Biblioteca JSZip não carregada. Recarregue a página.', true); return; }
+  var ids = [];
+  var proprias = (DB.ObraFotos || []).filter(function(x){ return x.obra === obra; });
+  proprias.forEach(function(x){ if(x.fotoId) ids.push({id:x.fotoId, origem:'Canteiro', data:x.data, desc:x.titulo || x.descricao || x.categoria || ''}); });
+  (DB.InspCampo || []).filter(function(x){ return x.obra === obra; }).forEach(function(x){
+    ['foto','foto2','fotoAntes','fotoDepois','fotoSolucao'].forEach(function(k){ if(x[k]) ids.push({id:x[k], origem:'Vistoria', data:x.data, desc:(x.achado || '').slice(0,60)}); });
+  });
+  (DB.Desvios || []).filter(function(x){ return x.obra === obra; }).forEach(function(x){
+    ['fotoFisc','fotoAcao','fotoSol'].forEach(function(k){ if(x[k]) ids.push({id:x[k], origem:'Desvio', data:x.data, desc:(x.what || '').slice(0,60)}); });
+  });
+  (DB.Ocorrencias || []).filter(function(x){ return x.obra === obra; }).forEach(function(x){
+    ['fotoA','fotoB'].forEach(function(k){ if(x[k]) ids.push({id:x[k], origem:'Ocorrencia', data:x.data, desc:(x.descricao || x.tipo || '').slice(0,60)}); });
+  });
+  (DB.ObraApont || []).filter(function(x){ return x.obra === obra; }).forEach(function(x){
+    if(x.fotoId) ids.push({id:x.fotoId, origem:'Apontamento', data:x.data, desc:(x.assunto || '').slice(0,60)});
+  });
+  /* deduplica por id */
+  var visto = {}; ids = ids.filter(function(f){ if(visto[f.id]) return false; visto[f.id] = true; return true; });
+  if(ids.length === 0){ toast('Nenhuma foto encontrada nesta obra.', true); return; }
+  toast('Preparando ZIP: ' + ids.length + ' foto(s) de ' + esc(obra) + '…');
+  var zip = new JSZip();
+  var baixados = 0, erros = 0;
+  for(var i = 0; i < ids.length; i++){
+    var f = ids[i];
+    try{
+      var arq = await obterArq(f.id);
+      var ext = arq.nome ? arq.nome.split('.').pop() : 'jpg';
+      var pasta = f.origem.replace(/[\/\\:*?"<>|]/g, '_');
+      var nomeArq = (f.data || 'sem_data') + '_' + (f.desc || '').replace(/[\/\\:*?"<>|]/g, '_').slice(0, 40) + '_' + (i + 1) + '.' + ext;
+      zip.folder(pasta).file(nomeArq, arq.b64, {base64:true});
+      baixados++;
+    }catch(err){ erros++; }
+    if(i % 5 === 4) toast('Baixando fotos: ' + (i + 1) + ' de ' + ids.length + '…');
+  }
+  if(baixados === 0){ toast('Nenhuma foto pôde ser baixada.', true); return; }
+  toast('Gerando ZIP (' + baixados + ' foto(s))…');
+  var blob = await zip.generateAsync({type:'blob'});
+  var nomeZip = obra.replace(/[\/\\:*?"<>|]/g, '_') + '_fotos.zip';
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = nomeZip;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+  toast('Download concluído: ' + baixados + ' foto(s)' + (erros ? ', ' + erros + ' erro(s)' : '') + '.');
+}
+/* ── Baixar todos os envios do mês de uma obra ── */
+async function baixarEnviosMes(obra, mes){
+  if(typeof JSZip === 'undefined'){ toast('Biblioteca JSZip não carregada. Recarregue a página.', true); return; }
+  if(!mes) mes = F.mes || mesISO();
+  var zip = new JSZip();
+  var total = 0, baixados = 0, erros = 0;
+  var arquivos = []; /* {pasta, nome, id} */
+  /* 1) Atividades (DSS, Pit Stop, visitas, etc.) com anexos */
+  (DB.Atividades || []).filter(function(x){ return x.obra === obra && String(x.data).slice(0,7) === mes; }).forEach(function(x){
+    ['arquivoId','arquivoId2','arquivoId3'].forEach(function(k){
+      if(x[k]) arquivos.push({pasta:'Atividades', nome:(x.data || '') + '_' + (x.tipo || 'atividade') + '_' + (x.assunto || '').slice(0,30), id:x[k]});
+    });
+  });
+  /* 2) Vistorias / InspCampo com fotos */
+  (DB.InspCampo || []).filter(function(x){ return x.obra === obra && String(x.data).slice(0,7) === mes; }).forEach(function(x){
+    ['foto','foto2','fotoAntes','fotoDepois','fotoSolucao'].forEach(function(k){
+      if(x[k]) arquivos.push({pasta:'Vistorias', nome:(x.data || '') + '_' + (x.achado || 'vistoria').slice(0,40), id:x[k]});
+    });
+  });
+  /* 3) Desvios 5W2H com fotos */
+  (DB.Desvios || []).filter(function(x){ return x.obra === obra && String(x.data).slice(0,7) === mes; }).forEach(function(x){
+    ['fotoFisc','fotoAcao','fotoSol'].forEach(function(k){
+      if(x[k]) arquivos.push({pasta:'Desvios', nome:(x.data || '') + '_' + (x.what || 'desvio').slice(0,40), id:x[k]});
+    });
+  });
+  /* 4) Ocorrências com fotos */
+  (DB.Ocorrencias || []).filter(function(x){ return x.obra === obra && String(x.data).slice(0,7) === mes; }).forEach(function(x){
+    ['fotoA','fotoB'].forEach(function(k){
+      if(x[k]) arquivos.push({pasta:'Ocorrencias', nome:(x.data || '') + '_' + (x.tipo || 'ocorrencia').slice(0,40), id:x[k]});
+    });
+  });
+  /* 5) Fotos de canteiro */
+  (DB.ObraFotos || []).filter(function(x){ return x.obra === obra && String(x.data).slice(0,7) === mes; }).forEach(function(x){
+    if(x.fotoId) arquivos.push({pasta:'Fotos_canteiro', nome:(x.data || '') + '_' + (x.titulo || x.descricao || 'foto').slice(0,40), id:x.fotoId});
+  });
+  /* 6) Apontamentos com foto */
+  (DB.ObraApont || []).filter(function(x){ return x.obra === obra && String(x.data).slice(0,7) === mes; }).forEach(function(x){
+    if(x.fotoId) arquivos.push({pasta:'Apontamentos', nome:(x.data || '') + '_' + (x.assunto || 'apontamento').slice(0,40), id:x.fotoId});
+  });
+  /* 7) Docs recebidos de terceiros */
+  (DB.DocsRecebidos || []).filter(function(x){ return x.obra === obra && String(x.data).slice(0,7) === mes; }).forEach(function(x){
+    if(x.arquivoId) arquivos.push({pasta:'Docs_recebidos', nome:(x.data || '') + '_' + (x.tipo || 'doc') + '_' + (x.empresa || '').slice(0,30), id:x.arquivoId});
+  });
+  /* deduplica por id */
+  var visto = {}; arquivos = arquivos.filter(function(f){ if(visto[f.id]) return false; visto[f.id] = true; return true; });
+  total = arquivos.length;
+  if(total === 0){ toast('Nenhum arquivo encontrado para ' + esc(obra) + ' em ' + nomeMes(mes) + '.', true); return; }
+  toast('Preparando ZIP: ' + total + ' arquivo(s) de ' + esc(obra) + ' — ' + nomeMes(mes) + '…');
+  for(var i = 0; i < arquivos.length; i++){
+    var f = arquivos[i];
+    try{
+      var arq = await obterArq(f.id);
+      var ext = arq.nome ? arq.nome.split('.').pop() : 'bin';
+      var pasta = f.pasta.replace(/[\/\\:*?"<>|]/g, '_');
+      var nomeArq = f.nome.replace(/[\/\\:*?"<>|]/g, '_') + '_' + (i + 1) + '.' + ext;
+      zip.folder(pasta).file(nomeArq, arq.b64, {base64:true});
+      baixados++;
+    }catch(err){ erros++; }
+    if(i % 5 === 4) toast('Baixando: ' + (i + 1) + ' de ' + total + '…');
+  }
+  if(baixados === 0){ toast('Nenhum arquivo pôde ser baixado.', true); return; }
+  toast('Gerando ZIP (' + baixados + ' arquivo(s))…');
+  var blob = await zip.generateAsync({type:'blob'});
+  var nomeZip = obra.replace(/[\/\\:*?"<>|]/g, '_') + '_' + mes + '_envios.zip';
+  var url = URL.createObjectURL(blob);
+  var a = document.createElement('a');
+  a.href = url; a.download = nomeZip;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(function(){ URL.revokeObjectURL(url); }, 60000);
+  toast('Download concluído: ' + baixados + ' arquivo(s)' + (erros ? ', ' + erros + ' erro(s)' : '') + '.');
+}
 let _ARQURL = null;
 // Abre o arquivo DENTRO do sistema (sem abrir aba nova → sem bloqueio de pop-up). PDF/imagem aparecem na hora; outros formatos baixam.
 async function abrirArq(id){
@@ -6890,6 +7008,7 @@ function obResumo(o){
       ${kpi('Liberações exceção', libV, 'vigentes')}
     </div>
     ${ocor.length ? `<h3>Histórico de ocorrências</h3><div class="card" style="margin-bottom:14px"><table class="crud"><thead><tr><th>Data</th><th>Tipo</th><th>Descrição</th><th>Status</th></tr></thead><tbody>${ocor.sort((a,b)=>String(b.data).localeCompare(String(a.data))).slice(0,10).map(x => `<tr><td>${esc(brData(x.data))}</td><td>${chip(x.tipo, corOcor(x.tipo))}</td><td>${esc(String(x.descricao||'').slice(0,80))}</td><td>${chip(x.status||'—', x.status==='Encerrada'?'ok':'warn')}</td></tr>`).join('')}</tbody></table>${ocor.length > 10 ? '<p class="cont">e mais ' + (ocor.length-10) + ' — veja na aba Vistoria.</p>' : ''}</div>` : ''}
+    <div class="toolbar" style="margin-top:14px"><button class="btn ghost" data-act="baixar-envios-mes" data-o="${esc(o)}" data-m="${esc(mes)}">📥 Baixar envios do mês (${esc(nomeMes(mes))})</button></div>
     <p class="cont">Use as abas acima para registrar e acompanhar cada parte desta obra.</p>`;
 }
 function obVist(o){ IF.obra = o; return `<div class="obra-embed">${vInsp()}</div>`; }
@@ -6919,7 +7038,7 @@ function obFotos(o){
   (DB.ObraApont || []).filter(x => x.obra === o).forEach(x => { if(x.fotoId) fotoAp.push({fotoId:x.fotoId, data:x.data, origem:'📝 Apontamento', desc:(x.assunto || '').slice(0, 80)}); });
   const todas = proprias.concat(fotoInsp, fotoDesv, fotoOcor, fotoAp).filter(x => x.fotoId).sort((a, b) => String(b.data).localeCompare(String(a.data)));
   return `<div class="nota">Todas as fotos vinculadas a esta obra: canteiro, vistorias, desvios, ocorrências e apontamentos.</div>
-    <div class="toolbar">${pode ? `<button class="btn" data-act="novo" data-aba="ObraFotos">+ Nova foto</button>` : ''}</div>
+    <div class="toolbar">${pode ? `<button class="btn" data-act="novo" data-aba="ObraFotos">+ Nova foto</button>` : ''}${todas.length ? `<button class="btn ghost" data-act="baixar-fotos-obra" data-o="${esc(o)}">📥 Baixar todas as fotos</button>` : ''}</div>
     ${todas.length ? `<div class="gal">${todas.map(x => `<figure><div class="gimg" data-fid="${esc(x.fotoId)}">Carregando…</div><figcaption><b>${x.data ? esc(brData(x.data)) : ''}</b> ${chip(x.origem, 'info')}<br>${esc(x.desc)}${x.editavel && pode ? `<br><button class="btn ghost sm" data-act="editar" data-aba="ObraFotos" data-id="${esc(x.id)}">Editar</button> <button class="btn ghost sm" data-act="excluir" data-aba="ObraFotos" data-id="${esc(x.id)}">Excluir</button>` : ''}</figcaption></figure>`).join('')}</div>` : '<p class="vazio">Nenhuma foto registrada nesta obra.</p>'}`;
 }
 function obExt(o){
@@ -7840,6 +7959,8 @@ document.addEventListener('click', async e => {
     else if(a==='rel-efetivo') relEfetivo();
     else if(a==='rel-efetivo-emp') relEfetivoEmp(el.dataset.id);
     else if(a==='baixar-docs-emp') await baixarDocsEmpresa(el.dataset.id);
+    else if(a==='baixar-fotos-obra') await baixarFotosObra(el.dataset.o);
+    else if(a==='baixar-envios-mes') await baixarEnviosMes(el.dataset.o, el.dataset.m);
     else if(a==='rel-empresas') relEmpresas();
     else if(a==='rel-pendencias') relPendencias();
     else if(a==='terc-import'){ tercImportModal(); }
