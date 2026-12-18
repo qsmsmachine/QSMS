@@ -3514,6 +3514,88 @@ function vTrabFicha(){
   ${t.outrosTrein ? `<p class="cont">Outros treinamentos: ${esc(t.outrosTrein)}</p>` : ''}
   <h2>Documentos do trabalhador</h2><div class="card">${docTabHead}${docLinhas('TercDocs', lista, m, t.id, 'trabId', pode, false)}</tbody></table></div>`;
 }
+/* ── Empresas irmãs (mesmo CNPJ ou nome em outras obras) ── */
+function empIrmas(e){
+  var chave = e.cnpj ? e.cnpj.replace(/\D/g,'') : '';
+  var nm = sem2(e.nome);
+  return (DB.Empresas || []).filter(function(x){
+    if(x.id === e.id) return false;
+    if(chave && x.cnpj && x.cnpj.replace(/\D/g,'') === chave) return true;
+    return sem2(x.nome) === nm;
+  });
+}
+/* ── Vincular empresa a outra obra (com opção de levar terceiros) ── */
+function empVincularObraModal(empresaId){
+  var e = empDe(empresaId); if(!e) return;
+  var irmas = empIrmas(e);
+  var obrasJa = [e.obra]; irmas.forEach(function(x){ if(obrasJa.indexOf(x.obra) < 0) obrasJa.push(x.obra); });
+  var obrasDisp = obrasNomes().filter(function(o){ return obrasJa.indexOf(o) < 0; });
+  if(!obrasDisp.length){ toast('Esta empresa já está cadastrada em todas as obras ativas.', true); return; }
+  var trabs = (DB.Terceiros || []).filter(function(t){ return t.empresaId === empresaId; });
+  var trabHtml = trabs.length ? '<div style="margin-top:12px"><p style="font-weight:600;margin:0 0 6px">Levar trabalhadores para a nova obra:</p><div class="chkgrid">' + trabs.map(function(t){
+    return '<label class="chk"><input type="checkbox" name="trab" value="' + esc(t.id) + '"> ' + esc(t.nome) + ' <small style="color:var(--muted)">(' + esc(t.funcao || '—') + ')</small></label>';
+  }).join('') + '</div><div style="margin-top:6px"><button class="btn ghost sm" data-act="emp-vinc-todos">Marcar todos</button></div></div>' : '';
+  $('#modal').innerHTML = '<div class="box wide-box"><h3>Vincular ' + esc(e.nome) + ' a outra obra</h3>'
+    + '<p class="cont">O cadastro base (nome, CNPJ, contato, e-mail) será copiado. Cada obra mantém seus próprios documentos, escopo, contrato e status de forma independente.</p>'
+    + '<form id="frm-emp-vinc"><div class="fgrid">'
+    + '<label><span>Obra de destino</span><select name="obra" required>' + obrasDisp.map(function(o){ return '<option>' + esc(o) + '</option>'; }).join('') + '</select></label>'
+    + '<label><span>Escopo do serviço na nova obra</span><input name="escopo" placeholder="Ex.: Montagem de estruturas metálicas"></label>'
+    + '<label><span>Data de mobilização</span><input type="date" name="mobilizacao"></label>'
+    + '</div>'
+    + trabHtml
+    + '<div class="acts"><button class="btn ghost" type="button" data-act="fechar">Cancelar</button><button class="btn" type="submit">Vincular e criar cadastro</button></div></form></div>';
+  $('#modal').classList.remove('hidden');
+}
+async function empVincularObraSalvar(form){
+  var fd = new FormData(form);
+  var obra = fd.get('obra');
+  if(!obra){ toast('Selecione a obra de destino.', true); return; }
+  var empresaId = TFICHA ? TFICHA.id : '';
+  var e = empDe(empresaId); if(!e){ toast('Empresa não encontrada.', true); return; }
+  /* Criar nova empresa na obra destino */
+  var novaEmp = {
+    id: novoId(), obra: obra, nome: e.nome, tipo: e.tipo, status: 'Ativa',
+    cnpj: e.cnpj || '', contato: e.contato || '', email: e.email || '',
+    escopo: fd.get('escopo') || '', mobilizacao: fd.get('mobilizacao') || '',
+    aditivo: 'Não', contratoEncerrado: 'Não', obs: 'Vinculada a partir da obra ' + e.obra
+  };
+  /* Terceiros selecionados */
+  var trabIds = []; form.querySelectorAll('input[name="trab"]:checked').forEach(function(c){ trabIds.push(c.value); });
+  var btn = form.querySelector('button[type="submit"]');
+  btn.disabled = true; btn.textContent = 'Salvando…';
+  try{
+    await api('salvar', {aba:'Empresas', linha:novaEmp});
+    /* Copiar terceiros selecionados */
+    if(trabIds.length){
+      var novosTercs = [];
+      trabIds.forEach(function(tid){
+        var orig = (DB.Terceiros || []).find(function(t){ return t.id === tid; });
+        if(!orig) return;
+        var copia = Object.assign({}, orig);
+        copia.id = novoId();
+        copia.empresaId = novaEmp.id;
+        copia.obra = obra;
+        copia.status = 'Aguardando liberação';
+        copia.situacaoObra = 'Ativo';
+        copia.dataMobilizacao = fd.get('mobilizacao') || '';
+        copia.dataDesmobilizacao = '';
+        copia.dataAvaliacao = '';
+        copia.dataLiberacao = '';
+        copia.avaliador = '';
+        novosTercs.push(copia);
+      });
+      if(novosTercs.length) await api('salvarLote', {aba:'Terceiros', linhas:novosTercs});
+    }
+    await recarregarLeve();
+    fechar();
+    TFICHA = {tipo:'emp', id:novaEmp.id};
+    render();
+    toast(esc(e.nome) + ' vinculada à obra ' + esc(obra) + (trabIds.length ? ' com ' + trabIds.length + ' trabalhador(es)' : '') + '.');
+  }catch(err){
+    btn.disabled = false; btn.textContent = 'Vincular e criar cadastro';
+    toast('Erro ao vincular: ' + (err.message || err), true);
+  }
+}
 function vEmpFicha(){
   const e = empDe(TFICHA.id); if(!e) return null;
   const pode = podeMod('Empresas'), r = empResumo(e), m = docMap('DocsEmpresa','empresaId',e.id);
@@ -3522,8 +3604,9 @@ function vEmpFicha(){
   return `<a class="back" data-act="terc-voltar" style="cursor:pointer">← Voltar</a>
   <h2 style="margin-top:4px;font-size:1.3rem">${esc(e.nome)}</h2>
   <p class="cont" style="margin:0 0 12px">${esc(e.obra)} • ${esc(e.tipo)} • ${chip(e.status, e.status === 'Ativa' ? 'ok' : '')}${e.cnpj ? ' • CNPJ ' + esc(e.cnpj) : ''}${e.escopo ? ' • ' + esc(e.escopo) : ''}${e.contato ? '<br>Contato: ' + esc(e.contato) : ''}</p>
+  ${(() => { var irmas = empIrmas(e); return irmas.length ? '<div class="card" style="margin-bottom:12px;padding:10px 14px"><b style="font-size:.85rem">Também cadastrada em:</b> ' + irmas.map(function(ei){ return '<button class="btn ghost sm" data-act="terc-ficha" data-t="emp" data-id="' + esc(ei.id) + '" style="margin:2px">' + esc(ei.obra) + ' ' + chip(ei.status, ei.status === 'Ativa' ? 'ok' : '') + '</button>'; }).join('') + '</div>' : ''; })()}
   ${DB.LiberacoesExc.filter(x => x.empresaId === e.id && x.status === 'Vigente').map(x => `<div class="alert">Liberada por exceção em ${esc(brData(x.data))} por ${esc(x.liberadoPor)}, sem validação do SST. Pendências: ${esc(x.pendencias)}${x.prazo ? ' Regularizar até ' + esc(brData(x.prazo)) + '.' : ''}</div>`).join('')}
-  <div class="toolbar">${pode ? `<button class="btn" data-act="conf-abrir" data-t="emp" data-id="${esc(e.id)}">Conferir documentos da empresa</button><button class="btn" data-act="qr-abrir" data-id="${esc(e.id)}">+ Cadastrar colaboradores</button><button class="btn ghost" data-act="trab-novo" data-id="${esc(e.id)}">+ Novo trabalhador</button><button class="btn ghost" data-act="exc-nova" data-e="${esc(e.id)}" data-n="${esc(e.nome)}" data-o="${esc(e.obra)}">Liberação por exceção</button><button class="btn ghost" data-act="editar" data-aba="Empresas" data-id="${esc(e.id)}">Editar empresa</button>` : ''}<button class="btn ghost" data-act="rel-efetivo-emp" data-id="${esc(e.id)}">📋 Relatório de efetivo</button><button class="btn ghost" data-act="baixar-docs-emp" data-id="${esc(e.id)}">📥 Baixar toda documentação</button></div>
+  <div class="toolbar">${pode ? `<button class="btn" data-act="conf-abrir" data-t="emp" data-id="${esc(e.id)}">Conferir documentos da empresa</button><button class="btn" data-act="qr-abrir" data-id="${esc(e.id)}">+ Cadastrar colaboradores</button><button class="btn ghost" data-act="trab-novo" data-id="${esc(e.id)}">+ Novo trabalhador</button><button class="btn ghost" data-act="exc-nova" data-e="${esc(e.id)}" data-n="${esc(e.nome)}" data-o="${esc(e.obra)}">Liberação por exceção</button><button class="btn ghost" data-act="editar" data-aba="Empresas" data-id="${esc(e.id)}">Editar empresa</button>` : ''}<button class="btn ghost" data-act="emp-vincular-obra" data-id="${esc(e.id)}">Vincular a outra obra</button><button class="btn ghost" data-act="rel-efetivo-emp" data-id="${esc(e.id)}">📋 Relatório de efetivo</button><button class="btn ghost" data-act="baixar-docs-emp" data-id="${esc(e.id)}">📥 Baixar toda documentação</button></div>
   <div class="grid" style="margin-bottom:16px">
     ${kpi('Trabalhadores ativos', r.at.length, r.ts.length + ' cadastrados')}
     ${kpi('Liberados', ap, 'Entre os ativos', 'ok')}
@@ -8357,6 +8440,8 @@ document.addEventListener('click', async e => {
     else if(a==='rel-efetivo') relEfetivo();
     else if(a==='rel-efetivo-emp') relEfetivoEmp(el.dataset.id);
     else if(a==='baixar-docs-emp') await baixarDocsEmpresa(el.dataset.id);
+    else if(a==='emp-vincular-obra') empVincularObraModal(el.dataset.id);
+    else if(a==='emp-vinc-todos'){ document.querySelectorAll('#frm-emp-vinc input[name="trab"]').forEach(function(c){ c.checked = true; }); }
     else if(a==='baixar-fotos-obra') await baixarFotosObra(el.dataset.o);
     else if(a==='baixar-envios-mes') await baixarEnviosMes(el.dataset.o, el.dataset.m);
     else if(a==='rel-empresas') relEmpresas();
@@ -8775,6 +8860,7 @@ document.addEventListener('submit', e => {
   else if(f.id === 'senha-f') doSenha(f);
   else if(f.id === 'frm') salvarForm(f);
   else if(f.id === 'frm-estk') estkMovSalvar(f);
+  else if(f.id === 'frm-emp-vinc') await empVincularObraSalvar(f);
   else if(f.id === 'lancf') salvarLanc(f);
   else if(f.id === 'inspf') salvarInspecao(f);
   else if(f.id === 'inspr') salvarResolucao(f);
