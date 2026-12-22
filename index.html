@@ -6568,6 +6568,48 @@ MOD.ObraApont = {nome:'Apontamentos ao gestor', sing:'apontamento', semFiltro:1,
   padrao:() => ({data:hojeISO(), obra:OBV.obra || F.obra, gravidade:'Média', status:'Aberto'})};
 MOD.ObraApont.fotos = [{k:'fotoId', l:'Foto / evidência'}];
 MOD.ObraApont.campos.push(...MOD.ObraApont.fotos.map(f => ({k:f.k, l:f.l, t:'foto'})));
+/* ===== Meio Ambiente — Resíduos ===== */
+MOD.Residuos = {nome:'Resíduos Sólidos', sing:'resíduo', semFiltro:1,
+  campos:[OBRA, {k:'dataGeracao',l:'Data de geração / destinação',t:'date',req:1},
+    {k:'tipologia',l:'Tipologia do resíduo',t:'select',opts:['Papel/Papelão Não Contaminado','Plásticos Em Geral','Resíduos Alimentares','Resíduos de Escritório','Madeira','PVC','Restos de Gesso','Fios e Materiais Elétricos','Resíduos Contaminados com Óleos e Graxas','Lodos de Fossa Séptica','Efluentes Sanitários','Resíduos de Banheiro','Entulho/RCC','Metais','Vidro','Resíduos Perigosos','Outros (especificar)'],req:1},
+    {k:'tipologiaDetalhe',l:'Detalhar tipologia (se "Outros")',t:'text'},
+    {k:'origem',l:'Origem (local de geração)',t:'text',req:1,ph:'Canteiro Geral, Escritório, Frente de Obra…'},
+    {k:'classe',l:'Classe ABNT',t:'select',opts:['I - Perigoso','IIA - Não inerte','IIB - Inerte','A preencher']},
+    {k:'quantidade',l:'Quantidade',t:'text',req:1,ph:'Ex.: 50'},
+    {k:'unidade',l:'Unidade',t:'select',opts:['kg','ton','m³','L','un']},
+    {k:'transportadorNome',l:'Transportador — Razão Social',t:'text'},
+    {k:'transportadorEnd',l:'Transportador — Endereço',t:'text'},
+    {k:'destinacaoForma',l:'Forma de disposição final',t:'select',opts:['Reutilização','Reciclagem','Aterro Sanitário','Aterro Industrial','Coleta Municipal','Outras']},
+    {k:'destinadorNome',l:'Destinador — Razão Social',t:'text'},
+    {k:'destinadorEnd',l:'Destinador — Endereço',t:'text'},
+    {k:'documentoTipo',l:'Documento comprobatório',t:'select',opts:['MTR e CDF','MTR, apenas','CDF, apenas','Recibo/Declaração','Não se aplica']},
+    {k:'arquivoId',l:'Anexo do documento (PDF/imagem)',t:'arquivo'},
+    {k:'obs',l:'Observações',t:'textarea'}],
+  cols:[{l:'Data',f:r => esc(brData(r.dataGeracao))}, 'tipologia', 'origem', {l:'Qtd',f:r => esc((r.quantidade||'') + ' ' + (r.unidade||''))}, {l:'Destinação',f:r => esc(r.destinacaoForma||'—')}, {l:'Doc',f:r => chip(r.documentoTipo||'—','info')}, 'obra'],
+  ordem:(a, b) => String(b.dataGeracao).localeCompare(String(a.dataGeracao)),
+  padrao:() => ({obra:OBV.obra || F.obra, dataGeracao:hojeISO(), classe:'A preencher', unidade:'kg', destinacaoForma:'Coleta Municipal', documentoTipo:'Não se aplica'})};
+/* ===== Meio Ambiente — Checklist mensal ===== */
+var MA_FOTOS = [
+  {k:'fAspecto',l:'Aspecto geral da obra (limpeza e organização)',n:2},
+  {k:'fResiduos',l:'Área de resíduos (limpeza e organização)',n:2},
+  {k:'fDdsEpi',l:'DDS, Uso e Entrega de EPIs',n:2},
+  {k:'fDestinacao',l:'Destinação adequada de resíduos',n:2},
+  {k:'fMural',l:'Mural com licenças (amostra)',n:2}
+];
+var MA_DOCS = [
+  {k:'dPlanilha',l:'Planilha de controle de resíduos (Anexo II da LMI)'},
+  {k:'dMtrs',l:'MTRs do mês de referência'},
+  {k:'dCfds',l:'CFDs do mês de referência'},
+  {k:'dLicencas',l:'Licenças Ambientais das empresas de resíduos'},
+  {k:'dRecibos',l:'Recibos de doação / reciclagem'}
+];
+var MA_ORIENTACOES = [
+  'Não realizar queima de resíduos de qualquer tipo',
+  'Informar qualquer acidente com vazamento de óleo no solo',
+  'Manusear óleos, graxas, tintas e produtos químicos em local com piso impermeável ou bandeja de contenção',
+  'Resíduos sólidos devem ser armazenados em local apropriado, coberto e com piso impermeável',
+  'Informar/atualizar mensalmente a previsão de encerramento das obras (licença de operação)'
+];
 const ehCorp = s => String(s == null ? '' : s).trim().toLowerCase() === 'corporativo';
 // obras que ESTE usuário pode ver (null = todas). Espelha obrasPerm_ do servidor; Corporativo só aparece se estiver marcado.
 function obrasPerm(){
@@ -7431,7 +7473,7 @@ async function docmReprovar(id){
 }
 
 function carregarImgs(sel){ document.querySelectorAll(sel + ' [data-fid]').forEach(async el => { if(el.dataset.carregou) return; el.dataset.carregou = '1'; try{ const r = await obterArq(el.dataset.fid); el.innerHTML = `<img src="${dUrl(r)}" alt="Foto">`; }catch(e){ el.textContent = 'Foto indisponível'; } }); }
-const OB_TABS = [['resumo','Resumo'],['sit','Acompanhamentos'],['vist','Vistoria'],['terc','Terceiros'],['func','Funcionários'],['fotos','Fotos'],['ext','Extintores'],['camp','Campanhas'],['docs','Documentos'],['apont','Apontamentos ao gestor']];
+const OB_TABS = [['resumo','Resumo'],['sit','Acompanhamentos'],['vist','Vistoria'],['terc','Terceiros'],['func','Funcionários'],['fotos','Fotos'],['ext','Extintores'],['camp','Campanhas'],['docs','Documentos'],['meioamb','Meio Ambiente'],['apont','Apontamentos ao gestor']];
 function vObras(){
   if(OBV.obra && ((!ehCorp(OBV.obra) && obrasNomes().indexOf(OBV.obra) < 0) || !podeVerObra(OBV.obra))) OBV.obra = null;   // não abre obra sem permissão
   if(OBV.obra) return vObraFicha(OBV.obra);
@@ -7456,7 +7498,7 @@ function vObras(){
 }
 function vObraFicha(o){
   const corp = ehCorp(o);
-  const C = {resumo:obResumo, sit:obSit, vist:obVist, fotos:obFotos, ext:obExt, terc:obTercFull, camp:obCamp, docs:obDocs, apont:obApont, func:obFunc};
+  const C = {resumo:obResumo, sit:obSit, vist:obVist, fotos:obFotos, ext:obExt, terc:obTercFull, camp:obCamp, docs:obDocs, meioamb:obMeioAmb, apont:obApont, func:obFunc};
   const tabs = corp ? [['func','Funcionários'],['sit','Acompanhamentos'],['terc','Terceiros'],['docs','Documentos'],['fotos','Fotos'],['apont','Apontamentos ao gestor']] : OB_TABS;
   let tab = OBV.tab; if(!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
   const pode = EU.perfil !== 'leitor';
@@ -7593,6 +7635,253 @@ function obApont(o){
     ${l.length ? l.map(x => `<div class="card" style="margin-bottom:10px"><div class="toolbar" style="margin:0 0 4px;justify-content:space-between"><h3 style="margin:0">${esc(x.assunto)} ${chip(x.gravidade, x.gravidade === 'Crítica' || x.gravidade === 'Alta' ? 'bad' : x.gravidade === 'Média' ? 'warn' : 'info')} ${chip(x.status, x.status === 'Resolvido' ? 'ok' : 'warn')}</h3><span class="cont">${esc(brData(x.data))}${x.gestor ? ' • ' + esc(x.gestor) : ''}</span></div>
       <p style="margin:0 0 6px">${esc(x.descricao)}</p>${x.prazo ? `<p class="cont" style="margin:0 0 6px">Prazo: <b>${esc(brData(x.prazo))}</b></p>` : ''}${x.fotoId ? `<div class="gal"><figure><div class="gimg" data-fid="${esc(x.fotoId)}">Carregando…</div></figure></div>` : ''}${x.resposta ? `<div class="nota" style="margin:6px 0">Resposta do gestor: ${esc(x.resposta)}</div>` : ''}${pode ? `<button class="btn ghost sm" data-act="editar" data-aba="ObraApont" data-id="${esc(x.id)}">Editar / responder</button> <button class="btn ghost sm" data-act="excluir" data-aba="ObraApont" data-id="${esc(x.id)}">Excluir</button>` : ''}</div>`).join('') : '<p class="vazio">Nenhum apontamento registrado nesta obra.</p>'}`;
 }
+/* ========================= MEIO AMBIENTE (aba da obra) ========================= */
+var MA_MES = null; // mês selecionado no meio ambiente
+function obMeioAmb(o){
+  var mes = MA_MES || mesISO();
+  MA_MES = mes;
+  var pode = podeEditar();
+  var reg = (DB.MeioAmbiente || []).find(function(x){ return x.obra === o && x.mes === mes; });
+  var residuos = (DB.Residuos || []).filter(function(x){ return x.obra === o && String(x.dataGeracao||'').slice(0,7) === mes; });
+  var totalKg = residuos.reduce(function(s, x){ return s + num(x.quantidade); }, 0);
+  // Fotos do mês de qualquer aba (ObraFotos, InspCampo etc) - reaproveitamento
+  var fotosObra = (DB.ObraFotos || []).filter(function(x){ return x.obra === o && String(x.data||'').slice(0,7) === mes; });
+
+  // Status de cada item foto/doc
+  var fotoStatus = function(campo){ if(!reg) return ''; return reg[campo] || ''; };
+  var docStatus = function(campo){ if(!reg) return ''; return reg[campo] || ''; };
+
+  // Fotos checklist
+  var fotosHTML = MA_FOTOS.map(function(f){
+    var st = fotoStatus(f.k);
+    var fid1 = reg ? reg[f.k + '1'] : '', fid2 = reg ? reg[f.k + '2'] : '';
+    var stCls = st === 'ok' ? 'ok' : st === 'na' ? '' : 'warn';
+    var stTxt = st === 'ok' ? '✅ Registrado' : st === 'na' ? '🚫 N/A' : '⬜ Pendente';
+    return '<div class="card" style="margin-bottom:8px;padding:10px"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">' +
+      '<span><b>' + esc(f.l) + '</b> (' + f.n + ' fotos) ' + chip(stTxt, stCls) + '</span>' +
+      (pode ? '<span>' +
+        '<button class="btn sm" data-act="ma-foto-up" data-o="' + esc(o) + '" data-m="' + esc(mes) + '" data-campo="' + f.k + '" data-slot="1">📷 Foto 1</button> ' +
+        '<button class="btn sm" data-act="ma-foto-up" data-o="' + esc(o) + '" data-m="' + esc(mes) + '" data-campo="' + f.k + '" data-slot="2">📷 Foto 2</button> ' +
+        '<button class="btn ghost sm" data-act="ma-item-na" data-o="' + esc(o) + '" data-m="' + esc(mes) + '" data-campo="' + f.k + '">N/A</button>' +
+      '</span>' : '') +
+      '</div>' +
+      (fid1 || fid2 ? '<div class="gal" style="margin-top:6px">' +
+        (fid1 ? '<figure><div class="gimg" data-fid="' + esc(fid1) + '">Carregando…</div></figure>' : '') +
+        (fid2 ? '<figure><div class="gimg" data-fid="' + esc(fid2) + '">Carregando…</div></figure>' : '') +
+      '</div>' : '') +
+    '</div>';
+  }).join('');
+
+  // Docs checklist
+  var docsHTML = MA_DOCS.map(function(d){
+    var st = docStatus(d.k);
+    var aid = reg ? reg[d.k + 'Arq'] : '';
+    var stCls = st === 'ok' ? 'ok' : st === 'na' ? '' : 'warn';
+    var stTxt = st === 'ok' ? '✅ Enviado' : st === 'na' ? '🚫 N/A no mês' : '⬜ Pendente';
+    return '<div class="card" style="margin-bottom:8px;padding:10px"><div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px">' +
+      '<span><b>' + esc(d.l) + '</b> ' + chip(stTxt, stCls) + '</span>' +
+      (pode ? '<span>' +
+        '<button class="btn sm" data-act="ma-doc-up" data-o="' + esc(o) + '" data-m="' + esc(mes) + '" data-campo="' + d.k + '">📎 Anexar</button> ' +
+        '<button class="btn ghost sm" data-act="ma-item-na" data-o="' + esc(o) + '" data-m="' + esc(mes) + '" data-campo="' + d.k + '">N/A</button>' +
+      '</span>' : '') +
+      '</div>' +
+      (aid ? '<div style="margin-top:4px"><button class="btn ghost sm" data-act="baixar" data-id="' + esc(aid) + '">📥 Baixar anexo</button></div>' : '') +
+    '</div>';
+  }).join('');
+
+  // Contagem de conformidade
+  var todosItens = MA_FOTOS.length + MA_DOCS.length;
+  var preenchidos = 0;
+  MA_FOTOS.forEach(function(f){ var s = fotoStatus(f.k); if(s === 'ok' || s === 'na') preenchidos++; });
+  MA_DOCS.forEach(function(d){ var s = docStatus(d.k); if(s === 'ok' || s === 'na') preenchidos++; });
+  var statusGeral = preenchidos === todosItens ? 'Conforme' : preenchidos > 0 ? 'Parcial' : 'Pendente';
+  var statusCor = statusGeral === 'Conforme' ? 'ok' : statusGeral === 'Parcial' ? 'warn' : 'bad';
+
+  // Orientações
+  var orientHTML = '<div class="nota" style="margin-top:14px"><b>📝 Orientações ambientais:</b><ul style="margin:6px 0 0">' +
+    MA_ORIENTACOES.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') + '</ul></div>';
+
+  return '<div class="toolbar" style="flex-wrap:wrap;gap:6px">' +
+    '<input type="month" id="ma-mes" value="' + esc(mes) + '" data-act="ma-mes" style="padding:6px 10px;border:1px solid #ccc;border-radius:6px">' +
+    '<h3 style="margin:0">Meio Ambiente — ' + esc(nomeMes(mes)) + '</h3>' +
+    '<div style="margin-left:auto;display:flex;gap:6px">' +
+      (pode ? '<button class="btn" data-act="novo" data-aba="Residuos">+ Registrar resíduo</button>' : '') +
+      '<button class="btn ghost" data-act="ma-relatorio" data-o="' + esc(o) + '" data-m="' + esc(mes) + '">📄 Gerar relatório</button>' +
+    '</div></div>' +
+    '<div class="grid" style="margin-bottom:14px">' +
+      kpi('Status do mês', statusGeral, preenchidos + '/' + todosItens + ' itens', statusCor) +
+      kpi('Resíduos no mês', totalKg ? totalKg + ' kg' : '—', residuos.length + ' registro(s)') +
+      kpi('Previsão encerramento', reg && reg.previsaoEnc ? brData(reg.previsaoEnc) : '—', 'Atualizar mensalmente') +
+    '</div>' +
+    '<h3>📸 Registros fotográficos <small>(2 fotos cada, com timestamp)</small></h3>' +
+    fotosHTML +
+    '<h3 style="margin-top:14px">📄 Documentos do mês</h3>' +
+    docsHTML +
+    (reg && reg.ocorrencias ? '<div class="card" style="margin-top:14px"><b>Ocorrências ambientais:</b> ' + esc(reg.ocorrencias) + '</div>' : '') +
+    (pode ? '<div class="toolbar" style="margin-top:14px">' +
+      '<button class="btn ghost" data-act="ma-prev-enc" data-o="' + esc(o) + '" data-m="' + esc(mes) + '">📅 Atualizar previsão de encerramento</button> ' +
+      '<button class="btn ghost" data-act="ma-ocorrencia" data-o="' + esc(o) + '" data-m="' + esc(mes) + '">⚠️ Registrar ocorrência ambiental</button>' +
+    '</div>' : '') +
+    orientHTML +
+    '<h3 style="margin-top:18px">Resíduos registrados em ' + esc(nomeMes(mes)) + '</h3>' +
+    (residuos.length ? '<div class="card"><table class="crud"><thead><tr><th>Data</th><th>Tipologia</th><th>Origem</th><th>Qtd</th><th>Destinação</th><th>Doc</th>' + (pode ? '<th></th>' : '') + '</tr></thead><tbody>' +
+      residuos.map(function(x){
+        return '<tr><td>' + esc(brData(x.dataGeracao)) + '</td><td>' + esc(x.tipologia) + '</td><td>' + esc(x.origem||'—') + '</td>' +
+          '<td>' + esc((x.quantidade||'') + ' ' + (x.unidade||'')) + '</td><td>' + esc(x.destinacaoForma||'—') + '</td>' +
+          '<td>' + chip(x.documentoTipo||'—', 'info') + '</td>' +
+          (pode ? '<td><button class="btn ghost sm" data-act="editar" data-aba="Residuos" data-id="' + esc(x.id) + '">Editar</button> <button class="btn ghost sm" data-act="excluir" data-aba="Residuos" data-id="' + esc(x.id) + '">Excluir</button></td>' : '') +
+        '</tr>';
+      }).join('') +
+    '</tbody></table></div>' : '<p class="vazio">Nenhum resíduo registrado neste mês. Use o botão acima para lançar.</p>');
+}
+
+/* — Garantir/obter registro mensal de meio ambiente — */
+async function maReg(o, mes){
+  var reg = (DB.MeioAmbiente || []).find(function(x){ return x.obra === o && x.mes === mes; });
+  if(reg) return reg;
+  reg = {obra:o, mes:mes};
+  var r = await api('salvar', {aba:'MeioAmbiente', linha:reg});
+  reg.id = r; DB.MeioAmbiente = DB.MeioAmbiente || []; DB.MeioAmbiente.push(reg);
+  return reg;
+}
+/* — Atualizar campo do registro MA — */
+async function maUpd(o, mes, campos){
+  var reg = await maReg(o, mes);
+  Object.keys(campos).forEach(function(k){ reg[k] = campos[k]; });
+  await api('salvar', {aba:'MeioAmbiente', linha:reg});
+  _SC = {};
+}
+/* — Upload de foto para checklist MA — */
+async function maFotoUpload(o, mes, campo, slot){
+  var inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+  inp.onchange = async function(){
+    if(!inp.files[0]) return;
+    toast('Enviando foto…');
+    try {
+      var arq = await enviarArquivo(inp.files[0]);
+      var upd = {}; upd[campo + slot] = arq.id; upd[campo] = 'ok';
+      await maUpd(o, mes, upd);
+      toast('Foto enviada!'); render();
+    } catch(e){ toast('Erro: ' + e.message); }
+  };
+  inp.click();
+}
+/* — Upload de doc para checklist MA — */
+async function maDocUpload(o, mes, campo){
+  var inp = document.createElement('input'); inp.type = 'file'; inp.accept = '.pdf,.jpg,.jpeg,.png,.doc,.docx,.xls,.xlsx';
+  inp.onchange = async function(){
+    if(!inp.files[0]) return;
+    toast('Enviando documento…');
+    try {
+      var arq = await enviarArquivo(inp.files[0]);
+      var upd = {}; upd[campo + 'Arq'] = arq.id; upd[campo] = 'ok';
+      await maUpd(o, mes, upd);
+      toast('Documento anexado!'); render();
+    } catch(e){ toast('Erro: ' + e.message); }
+  };
+  inp.click();
+}
+/* — Marcar item como N/A — */
+async function maItemNA(o, mes, campo){
+  var reg = await maReg(o, mes);
+  var novoSt = reg[campo] === 'na' ? '' : 'na';
+  var upd = {}; upd[campo] = novoSt;
+  await maUpd(o, mes, upd);
+  toast(novoSt === 'na' ? 'Marcado como N/A' : 'Desmarcado'); render();
+}
+/* — Previsão de encerramento — */
+function maPrevisaoEnc(o, mes){
+  var reg = (DB.MeioAmbiente || []).find(function(x){ return x.obra === o && x.mes === mes; });
+  var atual = reg ? reg.previsaoEnc || '' : '';
+  modal('<h2>Previsão de encerramento da obra</h2><p>Atualizar mensalmente conforme andamento.</p>' +
+    '<label>Data prevista:<br><input type="date" id="ma-prev-val" value="' + esc(atual) + '" style="width:100%;padding:8px;margin-top:4px"></label>' +
+    '<div class="toolbar" style="margin-top:14px"><button class="btn" onclick="maPrevisaoSalvar(\'' + esc(o) + '\',\'' + esc(mes) + '\')">Salvar</button></div>');
+}
+async function maPrevisaoSalvar(o, mes){
+  var v = ($('#ma-prev-val') || {}).value || '';
+  await maUpd(o, mes, {previsaoEnc:v});
+  fechar(); toast('Previsão atualizada'); render();
+}
+/* — Ocorrência ambiental — */
+function maOcorrencia(o, mes){
+  var reg = (DB.MeioAmbiente || []).find(function(x){ return x.obra === o && x.mes === mes; });
+  var atual = reg ? reg.ocorrencias || '' : '';
+  modal('<h2>Ocorrências ambientais do mês</h2><p>Vazamento de óleo, queima irregular, etc.</p>' +
+    '<label>Descrição:<br><textarea id="ma-ocor-val" rows="4" style="width:100%;padding:8px;margin-top:4px">' + esc(atual) + '</textarea></label>' +
+    '<div class="toolbar" style="margin-top:14px"><button class="btn" onclick="maOcorSalvar(\'' + esc(o) + '\',\'' + esc(mes) + '\')">Salvar</button></div>');
+}
+async function maOcorSalvar(o, mes){
+  var v = ($('#ma-ocor-val') || {}).value || '';
+  await maUpd(o, mes, {ocorrencias:v});
+  fechar(); toast('Ocorrência salva'); render();
+}
+/* — Relatório mensal de Meio Ambiente — */
+async function maRelatorio(o, mes){
+  toast('Gerando relatório…');
+  var reg = (DB.MeioAmbiente || []).find(function(x){ return x.obra === o && x.mes === mes; }) || {};
+  var residuos = (DB.Residuos || []).filter(function(x){ return x.obra === o && String(x.dataGeracao||'').slice(0,7) === mes; });
+  var totalKg = residuos.reduce(function(s, x){ return s + num(x.quantidade); }, 0);
+
+  // Montar fotos (tentar carregar URLs)
+  var fotosArr = [];
+  for(var fi = 0; fi < MA_FOTOS.length; fi++){
+    var f = MA_FOTOS[fi]; var st = reg[f.k] || '';
+    var urls = [];
+    for(var si = 1; si <= 2; si++){
+      var fid = reg[f.k + si];
+      if(fid){ try{ var arq = await obterArq(fid); urls.push(dUrl(arq)); }catch(e){} }
+    }
+    fotosArr.push({l:f.l, st:st, urls:urls});
+  }
+
+  // Montar docs status
+  var docsArr = MA_DOCS.map(function(d){
+    var st = reg[d.k] || '';
+    return {l:d.l, st:st === 'ok' ? 'Enviado' : st === 'na' ? 'Não se aplica' : 'Pendente'};
+  });
+
+  var html = '<div style="font-family:Arial,sans-serif;max-width:800px;margin:auto;padding:20px">' +
+    '<div style="text-align:center;margin-bottom:20px"><h1 style="margin:0;color:#1f3d2f">Relatório Mensal de Meio Ambiente</h1>' +
+    '<h2 style="margin:4px 0;color:#555">' + esc(o) + ' — ' + esc(nomeMes(mes)) + '</h2>' +
+    '<p style="color:#888">Gerado em ' + esc(brData(hojeISO())) + '</p></div>' +
+    '<hr style="border:1px solid #1f3d2f">' +
+
+    '<h2 style="color:#1f3d2f">1. Controle de Resíduos Sólidos</h2>' +
+    '<p><b>Total no mês:</b> ' + totalKg + ' kg (' + residuos.length + ' registros)</p>' +
+    (residuos.length ? '<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:14px"><thead><tr style="background:#1f3d2f;color:#fff"><th style="padding:6px;text-align:left">Data</th><th style="padding:6px;text-align:left">Tipologia</th><th style="padding:6px;text-align:left">Origem</th><th style="padding:6px;text-align:left">Classe</th><th style="padding:6px;text-align:left">Qtd</th><th style="padding:6px;text-align:left">Destinação</th><th style="padding:6px;text-align:left">Transportador</th><th style="padding:6px;text-align:left">Destinador</th><th style="padding:6px;text-align:left">Doc</th></tr></thead><tbody>' +
+      residuos.map(function(x, i){
+        return '<tr style="background:' + (i % 2 ? '#f5f5f5' : '#fff') + '"><td style="padding:5px">' + esc(brData(x.dataGeracao)) + '</td><td style="padding:5px">' + esc(x.tipologia) + '</td><td style="padding:5px">' + esc(x.origem||'—') + '</td><td style="padding:5px">' + esc(x.classe||'—') + '</td><td style="padding:5px">' + esc((x.quantidade||'') + ' ' + (x.unidade||'')) + '</td><td style="padding:5px">' + esc(x.destinacaoForma||'—') + '</td><td style="padding:5px">' + esc(x.transportadorNome||'—') + '</td><td style="padding:5px">' + esc(x.destinadorNome||'—') + '</td><td style="padding:5px">' + esc(x.documentoTipo||'—') + '</td></tr>';
+      }).join('') +
+    '</tbody></table>' : '<p><i>Nenhum resíduo registrado neste mês.</i></p>') +
+
+    '<h2 style="color:#1f3d2f">2. Registros Fotográficos</h2>' +
+    '<p><small>Fotos com plotagem de data e coordenada (TimeStamp).</small></p>' +
+    fotosArr.map(function(f){
+      return '<div style="margin-bottom:14px;border:1px solid #ddd;padding:10px;border-radius:6px"><b>' + esc(f.l) + '</b> — ' +
+        (f.st === 'ok' ? '<span style="color:green">✅ Registrado</span>' : f.st === 'na' ? '<span style="color:#888">🚫 N/A</span>' : '<span style="color:#c62828">⬜ Pendente</span>') +
+        (f.urls.length ? '<div style="display:flex;gap:8px;margin-top:8px">' + f.urls.map(function(u){ return '<img src="' + u + '" style="max-width:300px;max-height:220px;border-radius:6px;border:1px solid #ddd">'; }).join('') + '</div>' : '') +
+      '</div>';
+    }).join('') +
+
+    '<h2 style="color:#1f3d2f">3. Documentos</h2>' +
+    '<table style="width:100%;border-collapse:collapse;margin-bottom:14px"><thead><tr style="background:#1f3d2f;color:#fff"><th style="padding:6px;text-align:left">Documento</th><th style="padding:6px;text-align:left">Status</th></tr></thead><tbody>' +
+      docsArr.map(function(d, i){
+        var cor = d.st === 'Enviado' ? 'green' : d.st === 'Não se aplica' ? '#888' : '#c62828';
+        return '<tr style="background:' + (i % 2 ? '#f5f5f5' : '#fff') + '"><td style="padding:5px">' + esc(d.l) + '</td><td style="padding:5px;color:' + cor + ';font-weight:bold">' + esc(d.st) + '</td></tr>';
+      }).join('') +
+    '</tbody></table>' +
+
+    (reg.previsaoEnc ? '<p><b>Previsão de encerramento:</b> ' + esc(brData(reg.previsaoEnc)) + '</p>' : '') +
+    (reg.ocorrencias ? '<div style="border-left:4px solid #c62828;padding:8px 14px;margin:14px 0;background:#fff5f5"><b>⚠️ Ocorrências ambientais:</b> ' + esc(reg.ocorrencias) + '</div>' : '') +
+
+    '<h2 style="color:#1f3d2f">4. Orientações</h2><ul>' +
+    MA_ORIENTACOES.map(function(t){ return '<li>' + esc(t) + '</li>'; }).join('') +
+    '</ul><p style="margin-top:4px"><b>Enviar até o último dia de cada mês.</b></p>' +
+    '<hr style="border:1px solid #1f3d2f;margin-top:20px"><p style="text-align:center;color:#888;font-size:12px">Sistema QSMS Machine — Relatório gerado automaticamente</p></div>';
+
+  imprimirDoc(html);
+}
+
 function calcExtintores(area, risco, escopo){
   area = +area || 0; const e = String(escopo || '').toLowerCase();
   const cob = {baixo:500, medio:250, alto:150}[risco] || 250;
@@ -8632,6 +8921,12 @@ document.addEventListener('click', async e => {
     else if(a==='rel-fechar'){ const c = $('#relprint'); c.classList.add('hidden'); c.innerHTML = ''; document.body.classList.remove('print-rel'); }
     else if(a==='obra-voltar'){ OBV.obra = null; render(); window.scrollTo(0,0); }
     else if(a==='obra-tab'){ OBV.tab = el.dataset.t; render(); window.scrollTo(0,0); }
+    else if(a==='ma-foto-up') maFotoUpload(el.dataset.o, el.dataset.m, el.dataset.campo, el.dataset.slot);
+    else if(a==='ma-doc-up') maDocUpload(el.dataset.o, el.dataset.m, el.dataset.campo);
+    else if(a==='ma-item-na') maItemNA(el.dataset.o, el.dataset.m, el.dataset.campo);
+    else if(a==='ma-prev-enc') maPrevisaoEnc(el.dataset.o, el.dataset.m);
+    else if(a==='ma-ocorrencia') maOcorrencia(el.dataset.o, el.dataset.m);
+    else if(a==='ma-relatorio') maRelatorio(el.dataset.o, el.dataset.m);
     else if(a==='ir-insp-obra'){ OBV.obra = el.dataset.o || OBV.obra; OBV.tab = 'vist'; F.obra = OBV.obra; VIEW = 'obras'; render(); window.scrollTo(0,0); }
     else if(a==='ir-terc-obra'){ OBV.obra = el.dataset.o || OBV.obra; OBV.tab = 'terc'; F.obra = OBV.obra; VIEW = 'obras'; render(); window.scrollTo(0,0); }
     else if(a==='ext-calc-open') extCalcModal(el.dataset.o || OBV.obra);
@@ -9084,6 +9379,7 @@ function setF(t){
 }
 document.addEventListener('change', e => {
   if(e.target.dataset && e.target.dataset.actChange === 'docm-mes-filtro'){ DOCM_MES_FILTRO = e.target.value; render(); return; }
+  if(e.target.id === 'ma-mes'){ MA_MES = e.target.value; render(); return; }
   if(change22(e)) return;
   if(e.target.dataset && e.target.dataset.qs !== undefined){ qrMotivo(e.target); return; }
   const t = e.target;
