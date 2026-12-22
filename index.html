@@ -426,6 +426,27 @@ const salvarChartPref = () => { try { localStorage.setItem('qsms_charts', JSON.s
 let F = {mes:'', obra:''}, PF = {p:'mes', obra:''}, FL = {};
 let FICHA = '', GSUB = 'ctrl', CHAT = [], PEND = {}, PENDARQ = {}, FOTOS = {}, GEN = {t:'apr', v:{}, html:''}, BF = {q:'', cat:'', obra:''};
 
+/* ====== persistência de navegação (sobrevive F5) ====== */
+function salvarNavState(){
+  try{
+    var s = {v:VIEW, ob:OBV.obra, ot:OBV.tab, sv:Object.assign({}, SUBV), fs:FSUB, ts:TSUB};
+    sessionStorage.setItem('qsms_nav', JSON.stringify(s));
+  }catch(e){}
+}
+function restaurarNavState(){
+  try{
+    var raw = sessionStorage.getItem('qsms_nav');
+    if(!raw) return;
+    var s = JSON.parse(raw);
+    if(s.v && navPode(s.v)){ VIEW = s.v; }
+    if(s.ob != null) OBV.obra = s.ob;
+    if(s.ot) OBV.tab = s.ot;
+    if(s.sv) Object.assign(SUBV, s.sv);
+    if(s.fs) FSUB = s.fs;
+    if(s.ts) TSUB = s.ts;
+  }catch(e){}
+}
+
 /* ================================ API ================================ */
 async function apiRaw(acao, extra={}){
   if(!API_URL || API_URL.startsWith('COLE_AQUI')) throw new Error('Configure a constante API_URL no início do script (veja o LEIA-ME).');
@@ -8421,6 +8442,7 @@ function render(){
   if(VIEW === 'dash') graficosDash();
   if(VIEW === 'adm' && EU.perfil === 'admin'){ carregarUsuarios(); carregarArmaz(); }
   pintarTopo();
+  salvarNavState();
 }
 function definirFiltroInicial(){
   const ms = DB.Indicadores.map(i => i.mes).concat((DB.Atividades || []).map(a => String(a.data).slice(0,7))).filter(Boolean).sort();
@@ -8439,6 +8461,7 @@ function sair(expirada){
     IDB.del('estado'); OUT = {q:[], falhas:[], map:{}, online:true, dono:''}; DB = {}; EU = {}; ULT = '';
   }
   TOKEN = ''; store.del('qsms_token'); FILA_ON = false;
+  try{ sessionStorage.removeItem('qsms_nav'); }catch(e){}
   fechar(); mostrarLogin(expirada ? (OUT.q.length ? 'Sessão expirada. Entre novamente: suas alterações salvas no aparelho serão enviadas.' : 'Sessão expirada. Entre novamente.') : '');
 }
 async function entrar(){
@@ -8446,7 +8469,7 @@ async function entrar(){
   await recarregar(true);
   $('#login').classList.add('hidden'); $('#shell').classList.remove('hidden');
   $('#quem').textContent = `${EU.nome} • ${PERFIL_NOME[EU.perfil] || EU.perfil}`;
-  definirFiltroInicial(); VIEW = (NAVS.find(n => navPode(n[0])) || ['dash'])[0]; render();
+  definirFiltroInicial(); VIEW = (NAVS.find(n => navPode(n[0])) || ['dash'])[0]; restaurarNavState(); render();
 }
 async function doLogin(f){
   const d = Object.fromEntries(new FormData(f).entries());
@@ -9468,7 +9491,7 @@ document.addEventListener('keydown', e => {
         FILA_ON = true; aplicarDados(Object.assign({}, est.db, {eu:est.eu}));
         $('#login').classList.add('hidden'); $('#shell').classList.remove('hidden');
         $('#quem').textContent = `${EU.nome} • ${EU.perfil}`;
-        definirFiltroInicial(); VIEW = (NAVS.find(n => navPode(n[0])) || ['dash'])[0]; render(); pintarSync();
+        definirFiltroInicial(); VIEW = (NAVS.find(n => navPode(n[0])) || ['dash'])[0]; restaurarNavState(); render(); pintarSync();
         if(navigator.onLine === false) OUT.online = false;
         fluxo().then(() => atualizarFundo());
         return;
