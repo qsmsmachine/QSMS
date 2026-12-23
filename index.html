@@ -884,7 +884,8 @@ const MOD = {
       {k:'status',l:'Status',t:'select',opts:['Aberta','Em investigação','Encerrada'],req:1}
     ],
     cols:['data','obra',{l:'Tipo',f:r=>chip(r.tipo,corOcor(r.tipo))},'envolvido',{l:'Descrição',txt:1,f:r=>esc(r.descricao)},
-          {l:'Status',f:r=>chip(r.status,r.status==='Encerrada'?'ok':r.status==='Em investigação'?'warn':'bad')}],
+          {l:'Status',f:r=>chip(r.status,r.status==='Encerrada'?'ok':r.status==='Em investigação'?'warn':'bad')},
+          {l:'',f:r=>`<button class="btn ghost sm" data-act="ocor-rel" data-id="${esc(r.id)}">📋 Relatório</button>`}],
     ordem:(a,b) => b.data.localeCompare(a.data),
     padrao:() => ({data:hojeISO(), obra:F.obra, status:'Aberta', cat:'Não se aplica'})
   },
@@ -2343,9 +2344,10 @@ function abrirForm(aba, id, pre){
   if(id && m.preencher) Object.assign(r, m.preencher(r));
   IAF_IMG = '';
   const iab = (aba !== 'Usuarios' && EU.perfil !== 'leitor' && !m.semIA) ? iaBoxHTML() : '';
+  var relBtn = (id && aba === 'Ocorrencias') ? `<button type="button" class="btn ghost" data-act="ocor-rel" data-id="${esc(id)}">📋 Gerar Relatório</button>` : '';
   $('#modal').innerHTML = `<div class="box"><h3>${id?'Editar':'Novo'} — ${esc(m.sing)}</h3>
     <form id="frm" data-aba="${aba}" data-id="${esc(id||'')}">${iab}<div class="fgrid">${m.campos.map(c => campoHTML(c, r[c.k], r)).join('')}</div>
-    <div class="acts"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button><button class="btn" type="submit">Salvar</button></div></form></div>`;
+    <div class="acts"><button type="button" class="btn ghost" data-act="fechar">Cancelar</button>${relBtn}<button class="btn" type="submit">Salvar</button></div></form></div>`;
   $('#modal').classList.remove('hidden');
   miniaturas();
 }
@@ -6127,6 +6129,7 @@ async function acao22(a, el){
     case 'epi-insp': epiInspAbrir(d.b === '1'); return true;
     case 'inv-imp': imprimirDoc(invHTML(null)); return true;
     case 'inv-oc': { const id = $('#inv-oc').value; if(!id){ toast('Escolha a ocorrência.', true); return true; } imprimirDoc(invHTML((DB.Ocorrencias || []).find(o => o.id === id))); return true; }
+    case 'ocor-rel': { var oc = (DB.Ocorrencias || []).find(function(o){ return o.id === d.id; }); if(!oc){ toast('Ocorrência não encontrada.', true); return true; } imprimirDoc(invHTML(oc)); return true; }
     case 'cur-apres': curApresentar(d.id); return true;
     case 'cur-roteiro': curRoteiro(d.id); return true;
     case 'cur-papel': curPapel(d.id); return true;
