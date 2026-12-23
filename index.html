@@ -881,7 +881,8 @@ const MOD = {
       {k:'acao',l:'Ação corretiva',t:'textarea'},
       {k:'cat',l:'CAT emitida?',t:'select',opts:['Sim','Não','Não se aplica']},
       {k:'diasPerdidos',l:'Dias perdidos',t:'num'},
-      {k:'status',l:'Status',t:'select',opts:['Aberta','Em investigação','Encerrada'],req:1}
+      {k:'status',l:'Status',t:'select',opts:['Aberta','Em investigação','Encerrada'],req:1},
+      {k:'arquivoId',l:'Arquivo anexo (PDF, imagem ou documento, até 8 MB)',t:'arquivo'}
     ],
     cols:['data','obra',{l:'Tipo',f:r=>chip(r.tipo,corOcor(r.tipo))},'envolvido',{l:'Descrição',txt:1,f:r=>esc(r.descricao)},
           {l:'Status',f:r=>chip(r.status,r.status==='Encerrada'?'ok':r.status==='Em investigação'?'warn':'bad')},
@@ -1178,7 +1179,7 @@ async function baixarFotosObra(obra){
     ['fotoFisc','fotoAcao','fotoSol'].forEach(function(k){ if(x[k]) ids.push({id:x[k], origem:'Desvio', data:x.data, desc:(x.what || '').slice(0,60)}); });
   });
   (DB.Ocorrencias || []).filter(function(x){ return x.obra === obra; }).forEach(function(x){
-    ['fotoA','fotoB'].forEach(function(k){ if(x[k]) ids.push({id:x[k], origem:'Ocorrencia', data:x.data, desc:(x.descricao || x.tipo || '').slice(0,60)}); });
+    ['fotoA','fotoB','arquivoId'].forEach(function(k){ if(x[k]) ids.push({id:x[k], origem:'Ocorrencia', data:x.data, desc:(x.descricao || x.tipo || '').slice(0,60)}); });
   });
   (DB.ObraApont || []).filter(function(x){ return x.obra === obra; }).forEach(function(x){
     if(x.fotoId) ids.push({id:x.fotoId, origem:'Apontamento', data:x.data, desc:(x.assunto || '').slice(0,60)});
@@ -1250,8 +1251,8 @@ async function baixarEnviosMes(obra, mes){
   });
   /* 4) Ocorrências com fotos */
   (DB.Ocorrencias || []).filter(function(x){ return x.obra === obra && String(x.data).slice(0,7) === mes; }).forEach(function(x){
-    ['fotoA','fotoB'].forEach(function(k){
-      if(x[k]) arquivos.push({pasta:'Ocorrencias', nome:(x.data || '') + '_' + (x.tipo || 'ocorrencia').slice(0,40), id:x[k]});
+    ['fotoA','fotoB','arquivoId'].forEach(function(k){
+      if(x[k]) arquivos.push({pasta:'Ocorrencias', nome:(x.data || '') + '_' + (x.tipo || 'ocorrencia').slice(0,40) + (k === 'arquivoId' ? '_anexo' : ''), id:x[k]});
     });
   });
   /* 5) Fotos de canteiro */
