@@ -1818,7 +1818,7 @@ function vFicha(){
   return `<a class="back" data-act="ficha-voltar" style="cursor:pointer">← Voltar à lista</a>
   <h2 style="margin-top:4px;font-size:1.3rem;text-transform:none;letter-spacing:0;border:0">${esc(f.nome)}</h2>
   <p class="cont" style="margin:0 0 12px">${esc(f.funcao || 'Função não informada')} • ${obrasDoFunc(f).map(function(x){ return esc(x); }).join(', ') || 'Sem obra'}${f.centroCusto ? ' • C.Custo: ' + esc(f.centroCusto) : ''} • Matrícula ${esc(f.matricula || '—')} • Admissão ${esc(brData(f.admissao) || '—')}${f.desligamento ? ' • Desligamento ' + esc(brData(f.desligamento)) : ''} • ${chip(f.status, f.status === 'Ativo' ? 'ok' : 'warn')} ${chip(f.vinculo || 'CLT', f.vinculo === 'PJ/MEI' ? 'info' : '')}${f.tamanhos ? ' • ' + esc(f.tamanhos) : ''}${obrasDoGestor(f.id).length ? ' • ' + chip('Gestor de ' + obrasDoGestor(f.id).map(function(o){ return o.nome; }).join(', '), 'info') : ''}</p>
-  <div class="toolbar">${pode ? `<button class="btn" data-act="treino-abrir" data-id="${esc(f.id)}">Aplicar treinamentos e gerar certificados</button><button class="btn" data-act="os-abrir" data-id="${esc(f.id)}">Gerar Ordem de Serviço</button><button class="btn ghost" data-act="editar" data-aba="Funcionarios" data-id="${esc(f.id)}">Editar cadastro</button>` : ''}</div>
+  <div class="toolbar">${pode ? `<button class="btn" data-act="treino-abrir" data-id="${esc(f.id)}">Aplicar treinamentos e gerar certificados</button><button class="btn" data-act="os-abrir" data-id="${esc(f.id)}">Gerar Ordem de Serviço</button><button class="btn ghost" data-act="editar" data-aba="Funcionarios" data-id="${esc(f.id)}">Editar cadastro</button>${f.status !== 'Desligado' ? `<button class="btn ghost" data-act="func-desligar" data-id="${esc(f.id)}" style="color:var(--bad)">Desligar colaborador</button>` : `<button class="btn ghost" data-act="func-reativar" data-id="${esc(f.id)}" style="color:var(--ok)">Reativar colaborador</button>`}` : ''}</div>
   <div class="grid">
     ${kpi('ASO', aso, f.asoVenc ? 'Vence em ' + brData(f.asoVenc) : 'Informe a data no cadastro', corAso(aso))}
     ${kpi('Treinamentos vencidos', trV, r.tr.length + ' lançado(s)', trV ? 'bad' : 'ok')}
@@ -3975,7 +3975,8 @@ function vencItens(){
     if(d <= 30) it.push({d, v, view, t:(d < 0 ? 'Vencido há ' + (-d) + ' dia(s)' : d === 0 ? 'Vence hoje' : 'Vence em ' + d + ' dia(s)') + ' — ' + rot + ': ' + nome});
   };
   DB.Documentos.forEach(x => { if(x.status === 'Vigente') add(0, 'Documento SST', x.nome, x.validade, EU.perfil === 'admin' ? 'ger' : 'bib'); });
-  DB.Treinamentos.forEach(x => add(0, 'Treinamento ' + x.tipo, x.colaborador, x.vencimento, 'trein'));
+  var _desligIds = {}; DB.Funcionarios.forEach(function(f){ if(f.status === 'Desligado') _desligIds[f.id] = 1; });
+  DB.Treinamentos.forEach(function(x){ if(x.funcId && _desligIds[x.funcId]) return; if(!x.funcId){ var _fn = DB.Funcionarios.find(function(f){ return nomeN(f.nome) === nomeN(x.colaborador); }); if(_fn && _fn.status === 'Desligado') return; } add(0, 'Treinamento ' + x.tipo, x.colaborador, x.vencimento, 'trein'); });
   DB.Funcionarios.forEach(x => { if(x.status !== 'Desligado'){ add(0, 'ASO', x.nome, x.asoVenc, 'func'); add(0, 'Treinamento' + (x.treinTipo ? ' ' + x.treinTipo : ''), x.nome, x.treinVenc, 'func'); } });
   const ult = {}; DB.EPIs.forEach(e => { const k = e.funcId + '|' + e.epi; if(!ult[k] || e.data > ult[k].data) ult[k] = e; });
   Object.values(ult).forEach(e => { const f = funcDe(e.funcId); if(f && f.status !== 'Desligado') add(0, 'EPI ' + e.epi, f.nome, e.validade, 'func'); });
@@ -8834,6 +8835,26 @@ document.addEventListener('click', async e => {
     else if(a==='baixar') await abrirArq(id);
     else if(a==='ficha'){ FICHA = id; render(); window.scrollTo(0,0); }
     else if(a==='ficha-voltar'){ FICHA = ''; render(); window.scrollTo(0,0); }
+    else if(a==='func-desligar'){
+      var _fd = funcDe(id); if(!_fd) return;
+      modal('<h2>Desligar colaborador</h2><p>Colaborador: <b>' + esc(_fd.nome) + '</b></p><label><span>Data de desligamento</span><input type="date" id="fd-data" value="' + hojeISO() + '"></label><div class="toolbar" style="margin-top:16px"><button class="btn" data-act="func-desligar-ok" data-id="' + esc(id) + '">Confirmar desligamento</button> <button class="btn ghost" onclick="fechar()">Cancelar</button></div>');
+    }
+    else if(a==='func-desligar-ok'){
+      var _fd2 = funcDe(id); if(!_fd2) return;
+      var _ddata = ($('#fd-data') || {}).value || hojeISO();
+      toast('Desligando…');
+      _fd2.status = 'Desligado'; _fd2.desligamento = _ddata;
+      await api('salvar', {aba:'Funcionarios', linha:_fd2}); _SC = {};
+      fechar(); toast(_fd2.nome + ' desligado.'); render();
+    }
+    else if(a==='func-reativar'){
+      var _fr = funcDe(id); if(!_fr) return;
+      if(!confirm('Reativar o colaborador "' + _fr.nome + '"?')) return;
+      toast('Reativando…');
+      _fr.status = 'Ativo'; _fr.desligamento = '';
+      await api('salvar', {aba:'Funcionarios', linha:_fr}); _SC = {};
+      toast(_fr.nome + ' reativado.'); render();
+    }
     else if(a==='func-del'){
       const f = DB.Funcionarios.find(x => x.id === id); if(!f) return;
       if(!confirm('Excluir o funcionário "' + f.nome + '"? Treinamentos, EPIs e documentos vinculados também serão removidos.')) return;
