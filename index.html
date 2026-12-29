@@ -7522,7 +7522,7 @@ function vObras(){
       <div class="chips">${tc.total ? chip(tc.total + ' terceiro(s)', 'info') : ''}${als.length ? als.map(a => chipObra(o, a)).join('') : chip('Tudo em dia', 'ok')}</div></div>`;
   }).join('');
   return `<div class="nota">Abra uma obra para fazer a <b>vistoria interna da Machine</b>, registrar <b>acompanhamentos</b>, <b>fotos</b>, <b>extintores</b> e <b>apontamentos ao gestor</b>, e ver num lugar só os <b>terceiros</b>, <b>campanhas</b> e <b>documentos</b> daquela obra. Use <b>Corporativo</b> para os Funcionários Machine e o que não é de uma obra.</div>
-    <div class="toolbar"><button class="btn ghost" data-act="baixar-alertas-obras">📥 Baixar pendências de todas as obras</button></div>
+    <div class="toolbar"><button class="btn ghost" data-act="baixar-alertas-todas">📥 Baixar pendências de todas as obras</button></div>
     <div class="grid cards">${verCorp ? corpCard : ''}${cards || (verCorp ? '' : '<p class="vazio">Nenhuma obra liberada para o seu acesso.</p>')}</div>`;
 }
 function vObraFicha(o){
@@ -7532,7 +7532,7 @@ function vObraFicha(o){
   let tab = OBV.tab; if(!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
   const pode = EU.perfil !== 'leitor';
   return `<div class="toolbar" style="align-items:center"><button class="btn ghost" data-act="obra-voltar">◀ Obras</button><h2 style="margin:0">${corp ? '🏢 Corporativo / Geral' : esc(o)}</h2></div>
-    ${!corp && pode ? `<div class="toolbar"><button class="btn" data-act="insp-nova" data-o="${esc(o)}">+ Nova vistoria</button><button class="btn" data-act="lanc-novo" data-o="${esc(o)}">+ Lançar o dia</button><button class="btn ghost" data-act="novo" data-aba="Ocorrencias" data-obra-pre="${esc(o)}">+ Ocorrência</button></div>` : ''}
+    ${!corp && pode ? `<div class="toolbar"><button class="btn" data-act="insp-nova" data-o="${esc(o)}">+ Nova vistoria</button><button class="btn" data-act="lanc-novo" data-o="${esc(o)}">+ Lançar o dia</button><button class="btn ghost" data-act="novo" data-aba="Ocorrencias" data-obra-pre="${esc(o)}">+ Ocorrência</button><button class="btn ghost" data-act="baixar-alertas-obra" data-o="${esc(o)}">📥 Baixar pendências</button></div>` : ''}
     ${tabs.length > 1 ? `<div class="toolbar">${tabs.map(([k, n]) => `<button class="btn sm ${tab === k ? '' : 'ghost'}" data-act="obra-tab" data-t="${k}">${esc(n)}</button>`).join('')}</div>` : ''}
     <div id="obra-cont">${(C[tab] || obResumo)(o)}</div>`;
 }
@@ -7560,12 +7560,12 @@ function alertasObra(o){
   return out;
 }
 const chipObra = (o, a) => `<span class="chip ${a.cls} lk-chip" data-act="obra-abrir" data-o="${esc(o)}" data-t="${a.tab}">${esc(a.txt)}</span>`;
-function baixarAlertasObras(){
+function baixarAlertasObras(obraFiltro){
   var csv = 'Obra;Gestor;Categoria;Prioridade;Status;Quem/Item;Descrição do problema;Motivo/Justificativa;Local;Responsável pela resolução;Prazo/Vencimento;Dias em atraso\n';
   var q = function(v){ return '"' + String(v || '').replace(/"/g, '""') + '"'; };
   var hj = hojeISO();
   var diasAtr = function(dt){ if(!dt || dt >= hj) return ''; return diasEntre(dt, hj); };
-  var obras = obrasNomes().filter(function(o){ return !ehCorp(o) && podeVerObra(o); });
+  var obras = obraFiltro ? [obraFiltro] : obrasNomes().filter(function(o){ return !ehCorp(o) && podeVerObra(o); });
   obras.forEach(function(o){
     var g = (DB.Obras || []).find(function(x){ return x.nome === o; }) || {};
     var gn = gestorDaObra(g) || '—';
@@ -7641,11 +7641,12 @@ function baixarAlertasObras(){
       csv += [q(o), q(gn), q('Extintor irregular'), q('Alta'), q(x.situacao), q(x.tipo + ' — ' + (x.identificacao || '')), q('Local: ' + (x.local || '—') + ' | Capacidade: ' + (x.capacidade || '—')), q('Extintor com situação "' + x.situacao + '". Necessário regularizar conforme NR-23. Validade: ' + brData(x.validade) + '.'), q(x.local || o), q(gn), q(brData(x.validade)), q(diasAtr(x.validade))].join(';') + '\n';
     });
   });
-  if(csv.split('\n').length <= 2){ toast('Nenhuma pendência encontrada.'); return; }
+  if(csv.split('\n').length <= 2){ toast('Nenhuma pendência encontrada' + (obraFiltro ? ' nesta obra.' : '.')); return; }
   var blob = new Blob(['\uFEFF' + csv], {type:'text/csv;charset=utf-8'});
   var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
-  a.download = 'Pendencias_Obras_' + hojeISO() + '.csv'; a.click();
-  toast('Relatório de pendências baixado com descrições completas.');
+  var nomeArq = obraFiltro ? 'Pendencias_' + obraFiltro.replace(/[^a-zA-Z0-9]/g, '_') + '_' + hojeISO() + '.csv' : 'Pendencias_Todas_Obras_' + hojeISO() + '.csv';
+  a.download = nomeArq; a.click();
+  toast('Relatório de pendências baixado.');
 }
 function obResumo(o){
   const mes = F.mes || mesISO(), s = statsObra(o, mes), tc = terc([o]);
@@ -9057,7 +9058,8 @@ document.addEventListener('click', async e => {
     else if(a==='trat-nova') tratForm(el.dataset.og, el.dataset.id, el.dataset.o, el.dataset.p);
     else if(a==='rel-exec') relatorioExec();
     else if(a==='rel-fechar'){ const c = $('#relprint'); c.classList.add('hidden'); c.innerHTML = ''; document.body.classList.remove('print-rel'); }
-    else if(a==='baixar-alertas-obras'){ baixarAlertasObras(); }
+    else if(a==='baixar-alertas-todas'){ baixarAlertasObras(); }
+    else if(a==='baixar-alertas-obra'){ baixarAlertasObras(el.dataset.o); }
     else if(a==='obra-voltar'){ OBV.obra = null; render(); window.scrollTo(0,0); }
     else if(a==='obra-tab'){ OBV.tab = el.dataset.t; render(); window.scrollTo(0,0); }
     else if(a==='ma-foto-up') maFotoUpload(el.dataset.o, el.dataset.m, el.dataset.campo, el.dataset.slot);
