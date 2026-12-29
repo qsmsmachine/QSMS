@@ -2415,6 +2415,7 @@ function abrirForm(aba, id, pre){
   $('#modal').classList.remove('hidden');
   miniaturas();
 }
+function modal(html){ $('#modal').innerHTML = html; $('#modal').classList.remove('hidden'); }
 function fechar(){ $('#modal').classList.add('hidden'); $('#modal').innerHTML = ''; PEND = {}; PENDARQ = {}; if(_ARQURL){ try{ URL.revokeObjectURL(_ARQURL); }catch(e){} _ARQURL = null; } }
 async function salvarForm(f){
   const aba = f.dataset.aba, id = f.dataset.id;
