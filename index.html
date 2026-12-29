@@ -1466,7 +1466,7 @@ MOD.Funcionarios = {
     {l:'Ficha', f:r => `<button class="btn sm" data-act="ficha" data-id="${esc(r.id)}">Abrir ficha</button>`}
   ],
   ordem:(a,b) => a.nome.localeCompare(b.nome),
-  padrao:() => ({obra:(F.obra && F.obra !== 'Corporativo') ? F.obra : '', status:'Ativo', vinculo:'CLT'})
+  padrao:() => ({obra:(F.obra && !ehCorp(F.obra)) ? F.obra : '', status:'Ativo', vinculo:'CLT'})
 };
 MOD.EPIs = {
   nome:'EPIs entregues', sing:'entrega de EPI', semFiltro:1,
@@ -4049,7 +4049,7 @@ function vencItens(){
   DB.DocsEmpresa.forEach(x => { const e = empDe(x.empresaId); if(e && e.status !== 'Desligada' && /^Aprovado/.test(x.status)) add(0, x.doc + ' (empresa)', e.nome + ' / ' + e.obra, x.validade, 'terc'); });
   (DB.Maquinas || []).forEach(m => { const e = empDe(m.empresaId); if(e && e.status !== 'Desligada' && m.resultado !== 'Não se aplica'){ if(CK_DIAS[m.tipo] > 1) add(0, 'Checklist ' + m.tipo + ' ' + m.identificacao, e.nome + ' / ' + e.obra, m.validade, 'terc'); add(0, 'Laudo ' + m.tipo + ' ' + m.identificacao, e.nome + ' / ' + e.obra, m.laudoValidade, 'terc'); } });
   (DB.Programas || []).forEach(p => { if(p.status !== 'Não se aplica' && p.status !== 'Em elaboração') add(0, p.tipo + ' ' + p.escopo.toLowerCase(), (p.obra || p.empresa || ''), p.validade, 'prog'); });
-  (DB.Pendencias || []).forEach(x => { if(x.status !== 'Resolvida' && x.status !== 'Cancelada') add(0, 'Acompanhamento' + (x.obra && !ehCorp(x.obra) ? ' (' + x.obra + ')' : ' (Corporativo)'), x.titulo, x.prazo, 'obras'); });
+  (DB.Pendencias || []).forEach(x => { if(x.status !== 'Resolvida' && x.status !== 'Cancelada') add(0, 'Acompanhamento' + (x.obra && !ehCorp(x.obra) ? ' (' + x.obra + ')' : ' (Machine Desenvolvimento)'), x.titulo, x.prazo, 'obras'); });
   return it.sort((a, b) => a.d - b.d);
 }
 
@@ -5415,7 +5415,7 @@ function alertaDispensado(id){ const d = getDispensados(); return d[id] === hoje
 
 /* ---------- alertas do sistema (antes ficavam na Visão geral; agora no topo) ---------- */
 function alertasSistema(obras, mes){
-  const corp = obrasNomes().find(ehCorp) || 'Corporativo';
+  const corp = obrasNomes().find(ehCorp) || 'Machine Desenvolvimento';
   const A = (txt, cls, nav, aid) => `<div class="alert ${cls} lk-alert" ${nav}>${txt} <span class="lk-go">abrir ›</span><button class="btn ghost sm al-disp" data-aid="${esc(aid)}" title="Dispensar por hoje (volta amanhã se não resolver)" style="margin-left:8px;font-size:11px">✕</button></div>`;
   const OCOR = 'data-act="hub" data-h="gest" data-s="ocor"', GER = 'data-act="hub" data-h="gest" data-s="ger"', NORM = 'data-act="hub" data-h="gest" data-s="norm"', FUNC = `data-act="obra-abrir" data-o="${esc(corp)}" data-t="func"`;
   const al = [], ids = [], t = statsMes(mes, obras);
@@ -6779,8 +6779,8 @@ var MA_ORIENTACOES = [
   'Resíduos sólidos devem ser armazenados em local apropriado, coberto e com piso impermeável',
   'Informar/atualizar mensalmente a previsão de encerramento das obras (licença de operação)'
 ];
-const ehCorp = s => String(s == null ? '' : s).trim().toLowerCase() === 'corporativo';
-// obras que ESTE usuário pode ver (null = todas). Espelha obrasPerm_ do servidor; Corporativo só aparece se estiver marcado.
+const ehCorp = s => { var n = String(s == null ? '' : s).trim().toLowerCase(); return n === 'corporativo' || n === 'machine desenvolvimento'; };
+// obras que ESTE usuário pode ver (null = todas). Espelha obrasPerm_ do servidor; Machine Desenvolvimento só aparece se estiver marcado.
 function obrasPerm(){
   if(EU.perfil === 'admin') return null;
   const t = String(EU.obras || '').trim();
@@ -6791,7 +6791,7 @@ function obrasPerm(){
 const podeVerObra = o => { const p = obrasPerm(); return !p || p.some(n => n.toLowerCase() === String(o == null ? '' : o).trim().toLowerCase()); };
 MOD.Pendencias = {nome:'Acompanhamentos', sing:'acompanhamento', semFiltro:1,
   campos:[{k:'data',l:'Data',t:'date',req:1}, {k:'obra',l:'Obra / setor',t:'obra',req:1},
-    {k:'categoria',l:'Tipo',t:'select',opts:['Obra','Terceiros','Documento','Fornecedor','Corporativo','Uniformes/EPI','Outro']},
+    {k:'categoria',l:'Tipo',t:'select',opts:['Obra','Terceiros','Documento','Fornecedor','Machine Desenvolvimento','Uniformes/EPI','Outro']},
     {k:'titulo',l:'Acompanhamento (resumo)',t:'text',req:1},
     {k:'descricao',l:'Descrição do que precisa ser resolvido',t:'textarea'},
     {k:'responsavel',l:'Responsável',t:'pessoaLivre'},
@@ -6802,7 +6802,7 @@ MOD.Pendencias = {nome:'Acompanhamentos', sing:'acompanhamento', semFiltro:1,
     {k:'obs',l:'Observações',t:'textarea'}],
   cols:[{l:'Acompanhamento',f:r => `<b>${esc(r.titulo)}</b>`}, 'categoria', {l:'Responsável',f:r => esc(nomeEquipe(r.responsavel))}, {l:'Prazo',f:r => esc(brData(r.prazo))}, {l:'Status',f:r => chip(r.status, r.status === 'Resolvida' ? 'ok' : 'warn')}, 'obra'],
   ordem:(a, b) => String(a.prazo || '9').localeCompare(String(b.prazo || '9')),
-  padrao:() => ({data:hojeISO(), obra:((OBV.obra && OBV.obra !== 'Corporativo') ? OBV.obra : (F.obra && F.obra !== 'Corporativo' ? F.obra : 'Corporativo')), categoria:'Obra', status:'Aberta'})};
+  padrao:() => ({data:hojeISO(), obra:((OBV.obra && !ehCorp(OBV.obra)) ? OBV.obra : (F.obra && !ehCorp(F.obra) ? F.obra : (obrasNomes().find(ehCorp) || 'Machine Desenvolvimento'))), categoria:'Obra', status:'Aberta'})};
 MOD.Pendencias.fotos = [{k:'foto1', l:'Foto 1'}, {k:'foto2', l:'Foto 2'}, {k:'foto3', l:'Foto 3'}];
 MOD.Pendencias.campos.splice(MOD.Pendencias.campos.length - 1, 0, ...MOD.Pendencias.fotos.map(f => ({k:f.k, l:f.l, t:'foto'})));
 const pendVenc = x => x.prazo && x.prazo < hojeISO() && x.status !== 'Resolvida' && x.status !== 'Cancelada';
@@ -7647,12 +7647,12 @@ function vObras(){
   if(OBV.obra && ((!ehCorp(OBV.obra) && obrasNomes().indexOf(OBV.obra) < 0) || !podeVerObra(OBV.obra))) OBV.obra = null;   // não abre obra sem permissão
   if(OBV.obra) return vObraFicha(OBV.obra);
   const obras = obrasNomes();
-  const corpNome = obras.find(ehCorp) || 'Corporativo';   // usa a obra real "Corporativo" se existir; senão, um bucket virtual
-  const verCorp = podeVerObra(corpNome);   // Corporativo só aparece se o usuário tiver permissão (ou for admin)
+  const corpNome = obras.find(ehCorp) || 'Machine Desenvolvimento';   // usa a obra real se existir; senão, um bucket virtual
+  const verCorp = podeVerObra(corpNome);   // Machine Desenvolvimento só aparece se o usuário tiver permissão (ou for admin)
   const cont = (DB.Funcionarios || []).filter(f => f.status === 'Ativo').length;
   const corpP = (DB.Pendencias || []).filter(x => ehCorp(x.obra) && pendVenc(x)).length, corpA = (DB.Pendencias || []).filter(x => ehCorp(x.obra) && x.status !== 'Resolvida' && x.status !== 'Cancelada').length;
   const corpCard = `<div class="card obra-card" data-act="obra-abrir" data-o="${esc(corpNome)}" data-t="sit" style="cursor:pointer;border-left:4px solid var(--info,#2563eb)">
-    <h3 style="margin:0 0 4px">🏢 Corporativo / Geral</h3><p class="cont" style="margin:0 0 8px">Funcionários Machine e o que não é de uma obra específica (uniformes, fornecedores, documentos gerais…)</p>
+    <h3 style="margin:0 0 4px">🏢 Machine Desenvolvimento</h3><p class="cont" style="margin:0 0 8px">Funcionários Machine e o que não é de uma obra específica (uniformes, fornecedores, documentos gerais…)</p>
     <div class="chips">${chip(cont + ' funcionário(s)', 'info')}${corpP ? chip(corpP + ' vencido(s)', 'bad') : corpA ? chip(corpA + ' em aberto', 'warn') : chip('Sem pendências', 'ok')}</div></div>`;
   const cards = obras.filter(o => !ehCorp(o) && podeVerObra(o)).map(o => {
     const tc = terc([o]), als = alertasObra(o);
@@ -7662,7 +7662,7 @@ function vObras(){
       <p class="cont" style="margin:0 0 8px">${gestorDaObra(g) ? 'Gestor: ' + esc(gestorDaObra(g)) : 'Sem gestor definido'}${g.escopo ? ' • ' + esc(String(g.escopo).slice(0, 70)) : ''}</p>
       <div class="chips">${tc.total ? chip(tc.total + ' terceiro(s)', 'info') : ''}${als.length ? als.map(a => chipObra(o, a)).join('') : chip('Tudo em dia', 'ok')}</div></div>`;
   }).join('');
-  return `<div class="nota">Abra uma obra para fazer a <b>vistoria interna da Machine</b>, registrar <b>acompanhamentos</b>, <b>fotos</b>, <b>extintores</b> e <b>apontamentos ao gestor</b>, e ver num lugar só os <b>terceiros</b>, <b>campanhas</b> e <b>documentos</b> daquela obra. Use <b>Corporativo</b> para os Funcionários Machine e o que não é de uma obra.</div>
+  return `<div class="nota">Abra uma obra para fazer a <b>vistoria interna da Machine</b>, registrar <b>acompanhamentos</b>, <b>fotos</b>, <b>extintores</b> e <b>apontamentos ao gestor</b>, e ver num lugar só os <b>terceiros</b>, <b>campanhas</b> e <b>documentos</b> daquela obra. Use <b>Machine Desenvolvimento</b> para os Funcionários Machine e o que não é de uma obra.</div>
     <div class="toolbar"><button class="btn ghost" data-act="baixar-alertas-todas">📥 Baixar pendências de todas as obras</button></div>
     <div class="grid cards">${verCorp ? corpCard : ''}${cards || (verCorp ? '' : '<p class="vazio">Nenhuma obra liberada para o seu acesso.</p>')}</div>`;
 }
@@ -7672,7 +7672,7 @@ function vObraFicha(o){
   const tabs = corp ? [['func','Funcionários'],['sit','Acompanhamentos'],['terc','Terceiros'],['docs','Documentos'],['fotos','Fotos'],['apont','Apontamentos ao gestor']] : OB_TABS;
   let tab = OBV.tab; if(!tabs.some(t => t[0] === tab)) tab = tabs[0][0];
   const pode = EU.perfil !== 'leitor';
-  return `<div class="toolbar" style="align-items:center"><button class="btn ghost" data-act="obra-voltar">◀ Obras</button><h2 style="margin:0">${corp ? '🏢 Corporativo / Geral' : esc(o)}</h2></div>
+  return `<div class="toolbar" style="align-items:center"><button class="btn ghost" data-act="obra-voltar">◀ Obras</button><h2 style="margin:0">${corp ? '🏢 Machine Desenvolvimento' : esc(o)}</h2></div>
     ${!corp && pode ? `<div class="toolbar"><button class="btn" data-act="insp-nova" data-o="${esc(o)}">+ Nova vistoria</button><button class="btn" data-act="lanc-novo" data-o="${esc(o)}">+ Lançar o dia</button><button class="btn ghost" data-act="novo" data-aba="Ocorrencias" data-obra-pre="${esc(o)}">+ Ocorrência</button><button class="btn ghost" data-act="baixar-alertas-obra" data-o="${esc(o)}">📥 Baixar pendências</button></div>` : ''}
     ${tabs.length > 1 ? `<div class="toolbar">${tabs.map(([k, n]) => `<button class="btn sm ${tab === k ? '' : 'ghost'}" data-act="obra-tab" data-t="${k}">${esc(n)}</button>`).join('')}</div>` : ''}
     <div id="obra-cont">${(C[tab] || obResumo)(o)}</div>`;
@@ -8236,7 +8236,7 @@ function relEfetivo(){
   const funcs = DB.Funcionarios.filter(f => (!obra || f.obra === obra) && f.status !== 'Desligado').sort((a,b) => a.nome.localeCompare(b.nome));
   funcs.forEach(f => {
     const r = resumoFunc(f);
-    rows.push([f.obra || 'Corporativo', 'Machine (próprio)', f.nome, f.funcao, f.vinculo || 'CLT', f.status, asoSt(f), r.docOk+'/'+r.docTot, brData(f.admissao) || '—', '—']);
+    rows.push([f.obra || 'Machine Desenvolvimento', 'Machine (próprio)', f.nome, f.funcao, f.vinculo || 'CLT', f.status, asoSt(f), r.docOk+'/'+r.docTot, brData(f.admissao) || '—', '—']);
   });
   baixarCSV('relatorio_efetivo_' + (obra || 'todas_obras') + '.csv', h.join(';') + '\n' + rows.map(r => r.join(';')).join('\n') + '\n');
   toast('Relatório de efetivo baixado — ' + rows.length + ' linha(s).');
@@ -8288,7 +8288,7 @@ function relPendencias(){
   toast('Relatório de pendências baixado — ' + rows.length + ' item(ns).');
 }
 function tercTemplateCSV(){
-  const o = OBV.obra && OBV.obra !== 'Corporativo' ? OBV.obra : (F.obra || obrasNomes()[0] || 'Obra');
+  const o = OBV.obra && !ehCorp(OBV.obra) ? OBV.obra : (F.obra || obrasNomes()[0] || 'Obra');
   const head = ['Empresa','Obra','Nome','Funcao','Vinculo (CLT ou PJ/MEI)','Data de mobilizacao (AAAA-MM-DD)'];
   const ex = [['Construtora Exemplo Ltda', o, 'João da Silva', 'Pedreiro', 'CLT', '2026-11-01'], ['Construtora Exemplo Ltda', o, 'Maria Souza', 'Serralheira', 'PJ/MEI', '2026-11-03']];
   return head.join(';') + '\n' + ex.map(r => r.join(';')).join('\n') + '\n';
@@ -8317,7 +8317,7 @@ async function tercImportProc(){
   const inp = $('#terc-csv'); if(!inp || !inp.files || !inp.files[0]){ toast('Escolha o arquivo CSV.', true); return; }
   let txt = ''; try{ txt = await inp.files[0].text(); }catch(e){ toast('Não consegui ler o arquivo.', true); return; }
   const {rows} = parseCSV(txt);
-  const curObra = OBV.obra && OBV.obra !== 'Corporativo' ? OBV.obra : (F.obra || '');
+  const curObra = OBV.obra && !ehCorp(OBV.obra) ? OBV.obra : (F.obra || '');
   const plano = [], empresasNovas = {}; let novos = 0, atual = 0, ign = 0;
   const empIdx = {}; (DB.Empresas || []).forEach(e => { empIdx[sem2(e.nome) + '|' + sem2(e.obra)] = e; });
   const trabIdx = {}; (DB.Terceiros || []).forEach(t => { trabIdx[sem2(t.nome) + '|' + (t.empresaId || '')] = t; });
@@ -8533,7 +8533,7 @@ function acoesUnificadas(){
   (DB.Pendencias || []).forEach(x => {
     if(x.status === 'Cancelada') return;
     const st = _normSt(x.status), prazo = x.prazo || '';
-    out.push({origem:'Acompanhamento', oc:'📌', obra:x.obra || 'Corporativo', problema:x.titulo || x.descricao || '(sem descrição)',
+    out.push({origem:'Acompanhamento', oc:'📌', obra:x.obra || 'Machine Desenvolvimento', problema:x.titulo || x.descricao || '(sem descrição)',
       resp:(x.responsavel || '').trim(), prazo, status:st, concl:st === 'concl',
       atraso:(st !== 'concl' && prazo) ? diasEntre(prazo, hoje) : null, extra:'', tab:'sit', o:x.obra, id:x.id});
   });
