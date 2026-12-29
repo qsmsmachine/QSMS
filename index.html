@@ -1717,6 +1717,68 @@ async function termoDesligImprimir(funcId){
   var epis = (DB.EPIs || []).filter(function(e){ return e.funcId === funcId; }).sort(function(a, b){ return a.data.localeCompare(b.data); });
   toast('Montando o termo…'); imprimirDoc(termoDesligHTML(f, epis, {}));
 }
+
+/* ── Termo de Uso e Conservação de EPIs (NR-06) ── */
+function termoUsoEpiHTML(f, epis, o){
+  o = o || {}; var blank = !!o.blank;
+  f = blank ? {nome:'', matricula:'', funcao:'', obra:'', admissao:''} : f;
+  var hoje = brData(hojeISO());
+  var entregues = epis.filter(function(e){ return e.epi; });
+  var epiList = [];
+  var vistos = {};
+  entregues.forEach(function(e){
+    var chave = (e.epi || '').toLowerCase();
+    if(!vistos[chave]){ vistos[chave] = 1; epiList.push({epi:e.epi, ca:e.ca}); }
+  });
+  if(!epiList.length) epiList = [{},{},{},{},{},{},{},{}];
+  var tabEpi = '<table class="doc-t2"><thead><tr><th style="width:40px">Nº</th><th>EPI</th><th>CA</th><th style="width:60px">Recebeu</th></tr></thead><tbody>'
+    + epiList.map(function(e, i){ return '<tr style="height:24px"><td class="c">' + (i + 1) + '</td><td>' + esc(e.epi) + '</td><td>' + esc(e.ca) + '</td><td class="c">☐</td></tr>'; }).join('')
+    + '</tbody></table>';
+
+  var obrigacoes = [
+    'Utilizar o EPI apenas para a finalidade a que se destina, durante toda a jornada de trabalho e sempre que a atividade assim exigir.',
+    'Responsabilizar-se pela guarda e conservação do EPI que lhe foi confiado, mantendo-o limpo e em condições de uso.',
+    'Comunicar imediatamente ao empregador qualquer alteração que torne o EPI impróprio para uso (dano, desgaste, perda de eficácia).',
+    'Solicitar a substituição do EPI quando danificado, extraviado ou com prazo de validade vencido, antes de iniciar a atividade.',
+    'Não alterar, modificar ou emprestar o EPI fornecido, utilizando-o exclusivamente de forma individual e pessoal.',
+    'Cumprir as determinações do empregador sobre o uso adequado dos EPIs, conforme orientações recebidas em treinamentos e DSS.',
+    'Em caso de extravio ou dano causado por mau uso, o trabalhador ficará sujeito às penalidades previstas na legislação trabalhista e normas internas da empresa.',
+    'A recusa injustificada ao uso do EPI constitui ato faltoso, podendo resultar em advertência, suspensão ou justa causa, conforme art. 158, parágrafo único, alínea "b" da CLT e NR-01.'
+  ];
+  var listaObrig = '<ol style="margin:4px 0;padding-left:20px;font-size:12px;line-height:1.6">'
+    + obrigacoes.map(function(t){ return '<li style="margin-bottom:4px">' + esc(t) + '</li>'; }).join('')
+    + '</ol>';
+
+  var obrigEmpresa = [
+    'Adquirir o EPI adequado ao risco de cada atividade, com Certificado de Aprovação (CA) válido.',
+    'Fornecer ao trabalhador somente o EPI aprovado pelo órgão nacional competente em matéria de segurança e saúde no trabalho.',
+    'Orientar e treinar o trabalhador sobre o uso adequado, guarda e conservação do EPI.',
+    'Substituir imediatamente o EPI quando danificado ou extraviado.',
+    'Responsabilizar-se pela higienização e manutenção periódica dos EPIs, quando aplicável.',
+    'Comunicar ao MTE qualquer irregularidade observada nos EPIs.',
+    'Registrar o fornecimento do EPI ao trabalhador, podendo ser adotados livros, fichas ou sistema eletrônico.'
+  ];
+  var listaEmpresa = '<ol style="margin:4px 0;padding-left:20px;font-size:12px;line-height:1.6">'
+    + obrigEmpresa.map(function(t){ return '<li style="margin-bottom:4px">' + esc(t) + '</li>'; }).join('')
+    + '</ol>';
+
+  return docBase('Termo de Responsabilidade — Uso e Conservação de EPIs',
+    'NR-06 – Equipamento de Proteção Individual',
+    kv([['Funcionário', f.nome], ['Matrícula', f.matricula], ['Função', f.funcao], ['Obra', obrasDoFunc(f).join(', ') || f.obra], ['Admissão', dataBR(f.admissao)], ['Data', hoje]])
+    + sec('1. EPIs fornecidos ao colaborador', tabEpi)
+    + sec('2. Obrigações do trabalhador quanto ao EPI (NR-06, item 6.7)', listaObrig)
+    + sec('3. Obrigações do empregador quanto ao EPI (NR-06, item 6.6)', listaEmpresa)
+    + sec('4. Termo de responsabilidade',
+      par('Eu, ' + esc(f.nome || '_______________________________________________') + ', portador(a) da matrícula ' + esc(f.matricula || '_________') + ', exercendo a função de ' + esc(f.funcao || '___________________________') + ', declaro ter recebido gratuitamente da empresa ' + esc(EMPRESA) + ' os Equipamentos de Proteção Individual — EPIs listados acima, em perfeito estado de conservação e funcionamento.\n\nDeclaro ainda que fui devidamente orientado(a) e treinado(a) quanto ao uso correto, guarda, conservação e higienização dos EPIs, e estou ciente das obrigações descritas neste termo, em conformidade com a Norma Regulamentadora NR-06, aprovada pela Portaria nº 3.214/78 do Ministério do Trabalho e Emprego.\n\nComprometo-me a utilizar os EPIs fornecidos durante toda a jornada de trabalho, sempre que a atividade assim exigir, e a zelar pela sua conservação, comunicando imediatamente ao empregador qualquer alteração que os torne impróprios para uso.\n\nEstou ciente de que a recusa injustificada ao uso do EPI constitui ato faltoso, nos termos do art. 158, parágrafo único, alínea "b" da Consolidação das Leis do Trabalho — CLT, e da NR-01, podendo resultar nas penalidades disciplinares previstas em lei.')
+    )
+    + assin(['Funcionário' + (f.nome ? ': ' + esc(f.nome) : ''), 'Responsável pela segurança do trabalho', 'Testemunha']),
+    {semMarca:blank && !o.manter, semLogo:blank});
+}
+async function termoUsoEpiImprimir(funcId){
+  var f = funcDe(funcId); if(!f) return;
+  var epis = (DB.EPIs || []).filter(function(e){ return e.funcId === funcId; }).sort(function(a, b){ return a.data.localeCompare(b.data); });
+  toast('Montando o termo…'); imprimirDoc(termoUsoEpiHTML(f, epis, {}));
+}
 const treinosOS = f => treinsDe(f).filter(t => !/^aso$/i.test(t.tipo)).sort((a, b) => String(a.emissao).localeCompare(String(b.emissao))).map(t => t.tipo + (t.emissao ? ' (' + dataBR(t.emissao) + ')' : ''));
 const quebra = '<div style="page-break-after:always"></div>';
 function modeloBranco(k, manter){
@@ -1726,6 +1788,7 @@ function modeloBranco(k, manter){
   if(k === 'os') return osHTML(o);
   if(k === 'epi') return fichaEpiHTML({}, [], {}, o);
   if(k === 'termodeslig') return termoDesligHTML({}, [], o);
+  if(k === 'termousoepi') return termoUsoEpiHTML({}, [], o);
   return '';
 }
 
@@ -1797,7 +1860,7 @@ function vModelos(){
   return `<div class="nota">Modelos <b>em branco</b> para entregar a um terceiro ou usar em papel: sem logo da Machine, sem nome do colaborador, sem CPF e sem data. Abra, imprima ou salve em PDF. Para os documentos preenchidos dos seus funcionários, use a <b>ficha</b> de cada um.</div>
   <div class="card"><label style="display:flex;gap:8px;align-items:center;font-size:.9rem;margin-bottom:10px"><input type="checkbox" id="mb-manter" style="width:auto"> Manter o nome da empresa e o responsável técnico da Machine (deixe desmarcado para entregar a terceiros)</label>
     <div class="chips">${Object.keys(CERTS).map(k => `<button class="btn ghost" data-act="modelo-branco" data-k="${k}">Certificado ${esc(CERTS[k].rot)}</button>`).join('')}
-      <button class="btn ghost" data-act="modelo-branco" data-k="certs">Os 4 certificados</button><button class="btn ghost" data-act="modelo-branco" data-k="os">Ordem de Serviço (OS)</button><button class="btn ghost" data-act="modelo-branco" data-k="epi">Ficha de EPI</button><button class="btn ghost" data-act="modelo-branco" data-k="termodeslig">Termo de desligamento / devolução de EPIs</button></div></div>`;
+      <button class="btn ghost" data-act="modelo-branco" data-k="certs">Os 4 certificados</button><button class="btn ghost" data-act="modelo-branco" data-k="os">Ordem de Serviço (OS)</button><button class="btn ghost" data-act="modelo-branco" data-k="epi">Ficha de EPI</button><button class="btn ghost" data-act="modelo-branco" data-k="termousoepi">Termo de uso e conservação de EPIs</button><button class="btn ghost" data-act="modelo-branco" data-k="termodeslig">Termo de desligamento / devolução de EPIs</button></div></div>`;
 }
 function vFicha(){
   const f = DB.Funcionarios.find(x => x.id === FICHA);
@@ -1835,7 +1898,7 @@ function vFicha(){
   <div class="toolbar">${pode ? `<button class="btn" data-act="conf-abrir" data-t="func" data-id="${esc(f.id)}">Conferir documentos</button><button class="btn ghost" data-act="func-aprovar" data-id="${esc(f.id)}">Aprovar toda a documentação (rápido)</button>` : ''}</div>
   <div class="card">${docTabHead}${docLinhas('FuncDocs', lista, m, f.id, 'funcId', pode, false)}</tbody></table></div>
   <h2>Ficha de EPI (NR-06)</h2>
-  <div class="toolbar">${pode ? `<button class="btn" data-act="epi-lote" data-id="${esc(f.id)}">+ Lançar entrega de EPIs (vários itens)</button>` : ''}<button class="btn ghost" data-act="ficha-epi" data-id="${esc(f.id)}">Imprimir ficha de EPI</button><button class="btn ghost" data-act="termo-deslig" data-id="${esc(f.id)}">Termo de desligamento / devolução de EPIs</button></div>
+  <div class="toolbar">${pode ? `<button class="btn" data-act="epi-lote" data-id="${esc(f.id)}">+ Lançar entrega de EPIs (vários itens)</button>` : ''}<button class="btn ghost" data-act="ficha-epi" data-id="${esc(f.id)}">Imprimir ficha de EPI</button><button class="btn ghost" data-act="termo-uso-epi" data-id="${esc(f.id)}">Termo de uso e conservação</button><button class="btn ghost" data-act="termo-deslig" data-id="${esc(f.id)}">Termo de desligamento / devolução</button></div>
   <div class="card">${epis.length ? `<table class="crud"><thead><tr><th>Entrega</th><th>EPI</th><th>CA</th><th>Qtd</th><th>Validade</th><th>Motivo</th><th></th></tr></thead><tbody>${epLin}</tbody></table>` : '<p class="vazio">Nenhum EPI lançado. Use "Lançar entrega de EPIs" para escrever item por item, com o CA.</p>'}</div>
   <h2>Registros de segurança</h2>${vCrud('RegistrosSeg')}
   ${oc.length ? `<h2>Ocorrências em que aparece</h2><div class="card"><table class="crud"><thead><tr><th>Data</th><th>Obra</th><th>Tipo</th><th>Descrição</th></tr></thead><tbody>${oc.map(o => `<tr><td>${esc(brData(o.data))}</td><td>${esc(o.obra)}</td><td>${chip(o.tipo, corOcor(o.tipo))}</td><td class="txt">${esc(o.descricao)}</td></tr>`).join('')}</tbody></table></div>` : ''}`;
@@ -9097,6 +9160,7 @@ document.addEventListener('click', async e => {
       }
     }
     else if(a==='ficha-epi') fichaEpiImprimir(id || FICHA);
+    else if(a==='termo-uso-epi') termoUsoEpiImprimir(id || FICHA);
     else if(a==='termo-deslig') termoDesligImprimir(id || FICHA);
     else if(a==='fsub'){ FSUB = el.dataset.s; FICHA = ''; render(); }
     else if(a==='treino-abrir') treinModal(id);
