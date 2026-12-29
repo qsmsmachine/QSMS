@@ -5146,6 +5146,84 @@ function vCampPlano(){
 }
 let CF = {ano:'2027'};
 
+function campListaPresenca(cid, obra){
+  var c = (DB.Campanhas || []).find(function(x){ return x.id === cid; });
+  if(!c){ toast('Campanha não encontrada.'); return; }
+  var funcs = DB.Funcionarios.filter(function(f){ return f.status === 'Ativo' && funcPertenceObra(f, obra); }).sort(function(a, b){ return (a.nome || '').localeCompare(b.nome || ''); });
+  var linhas = '';
+  for(var i = 0; i < Math.max(funcs.length, 15); i++){
+    var f = funcs[i];
+    linhas += '<tr><td style="padding:6px 4px;border:1px solid #aaa;width:30px;text-align:center">' + (i + 1) + '</td>'
+      + '<td style="padding:6px 4px;border:1px solid #aaa">' + (f ? esc(f.nome) : '') + '</td>'
+      + '<td style="padding:6px 4px;border:1px solid #aaa">' + (f ? esc(f.funcao || f.cargo || '') : '') + '</td>'
+      + '<td style="padding:6px 4px;border:1px solid #aaa;width:50px"></td>'
+      + '<td style="padding:6px 4px;border:1px solid #aaa;width:120px"></td></tr>';
+  }
+  var html = '<div style="font-family:Arial,sans-serif;max-width:800px;margin:auto;padding:20px">'
+    + '<div style="text-align:center;margin-bottom:16px"><img src="' + IMG.logo + '" style="height:50px"><br>'
+    + '<h2 style="margin:8px 0 2px">LISTA DE PRESENÇA</h2>'
+    + '<p style="margin:0;font-size:13px;color:#555">FM-003 — Registro de campanha de segurança</p></div>'
+    + '<table style="width:100%;border-collapse:collapse;font-size:13px;margin-bottom:12px">'
+    + '<tr><td style="padding:4px;border:1px solid #aaa;width:120px"><b>Campanha:</b></td><td style="padding:4px;border:1px solid #aaa" colspan="3">' + esc(c.campanha) + '</td></tr>'
+    + '<tr><td style="padding:4px;border:1px solid #aaa"><b>Ação:</b></td><td style="padding:4px;border:1px solid #aaa" colspan="3">' + esc(c.acao || '—') + '</td></tr>'
+    + '<tr><td style="padding:4px;border:1px solid #aaa"><b>Data:</b></td><td style="padding:4px;border:1px solid #aaa">' + esc(brData(c.dataSugerida)) + '</td>'
+    + '<td style="padding:4px;border:1px solid #aaa"><b>Obra:</b></td><td style="padding:4px;border:1px solid #aaa">' + esc(obra) + '</td></tr>'
+    + '<tr><td style="padding:4px;border:1px solid #aaa"><b>Responsável:</b></td><td style="padding:4px;border:1px solid #aaa">' + esc(c.responsavel || '—') + '</td>'
+    + '<td style="padding:4px;border:1px solid #aaa"><b>Público:</b></td><td style="padding:4px;border:1px solid #aaa">' + esc(c.publico || 'Todos') + '</td></tr>'
+    + '</table>'
+    + '<table style="width:100%;border-collapse:collapse;font-size:13px">'
+    + '<thead><tr><th style="padding:6px 4px;border:1px solid #aaa;background:#eee">Nº</th>'
+    + '<th style="padding:6px 4px;border:1px solid #aaa;background:#eee">Nome</th>'
+    + '<th style="padding:6px 4px;border:1px solid #aaa;background:#eee">Função</th>'
+    + '<th style="padding:6px 4px;border:1px solid #aaa;background:#eee">Matríc.</th>'
+    + '<th style="padding:6px 4px;border:1px solid #aaa;background:#eee">Assinatura</th></tr></thead>'
+    + '<tbody>' + linhas + '</tbody></table>'
+    + '<div style="margin-top:16px;font-size:12px;color:#777;text-align:center">Gerado pelo sistema QSMS Machine em ' + brData(hojeISO()) + '</div>'
+    + '</div>';
+  imprimirDoc(html);
+}
+
+function campCertificado(cid, obra){
+  var c = (DB.Campanhas || []).find(function(x){ return x.id === cid; });
+  if(!c){ toast('Campanha não encontrada.'); return; }
+  var funcs = DB.Funcionarios.filter(function(f){ return f.status === 'Ativo' && funcPertenceObra(f, obra); }).sort(function(a, b){ return (a.nome || '').localeCompare(b.nome || ''); });
+  var linhas = '';
+  for(var i = 0; i < funcs.length; i++){
+    var f = funcs[i];
+    linhas += '<tr><td style="padding:5px 4px;border:1px solid #aaa;text-align:center">' + (i + 1) + '</td>'
+      + '<td style="padding:5px 4px;border:1px solid #aaa">' + esc(f.nome) + '</td>'
+      + '<td style="padding:5px 4px;border:1px solid #aaa">' + esc(f.funcao || f.cargo || '') + '</td>'
+      + '<td style="padding:5px 4px;border:1px solid #aaa;text-align:center">Participou</td></tr>';
+  }
+  var html = '<div style="font-family:Arial,sans-serif;max-width:800px;margin:auto;padding:20px">'
+    + '<div style="text-align:center;margin-bottom:20px"><img src="' + IMG.logo + '" style="height:50px"><br>'
+    + '<h2 style="margin:10px 0 4px">CERTIFICADO DE REALIZAÇÃO</h2>'
+    + '<h3 style="margin:0;color:#2e7d4f">Campanha de Segurança do Trabalho</h3></div>'
+    + '<div style="border:2px solid #2e7d4f;border-radius:8px;padding:16px;margin-bottom:16px">'
+    + '<p style="margin:0 0 8px;font-size:15px">Certificamos que a campanha abaixo foi realizada na obra <b>' + esc(obra) + '</b>:</p>'
+    + '<table style="width:100%;border-collapse:collapse;font-size:13px">'
+    + '<tr><td style="padding:4px;width:130px"><b>Campanha:</b></td><td style="padding:4px">' + esc(c.campanha) + '</td></tr>'
+    + '<tr><td style="padding:4px"><b>Ação executada:</b></td><td style="padding:4px">' + esc(c.acao || '—') + '</td></tr>'
+    + '<tr><td style="padding:4px"><b>Data prevista:</b></td><td style="padding:4px">' + esc(brData(c.dataSugerida)) + '</td></tr>'
+    + '<tr><td style="padding:4px"><b>Data realizada:</b></td><td style="padding:4px">' + esc(c.dataRealizada ? brData(c.dataRealizada) : brData(hojeISO())) + '</td></tr>'
+    + '<tr><td style="padding:4px"><b>Responsável:</b></td><td style="padding:4px">' + esc(c.responsavel || '—') + '</td></tr>'
+    + '<tr><td style="padding:4px"><b>Público-alvo:</b></td><td style="padding:4px">' + esc(c.publico || 'Todos') + '</td></tr>'
+    + (c.obs ? '<tr><td style="padding:4px"><b>Observações:</b></td><td style="padding:4px">' + esc(c.obs) + '</td></tr>' : '')
+    + '</table></div>'
+    + (funcs.length ? '<h3>Participantes</h3><table style="width:100%;border-collapse:collapse;font-size:13px">'
+      + '<thead><tr><th style="padding:5px 4px;border:1px solid #aaa;background:#eee">Nº</th>'
+      + '<th style="padding:5px 4px;border:1px solid #aaa;background:#eee">Nome</th>'
+      + '<th style="padding:5px 4px;border:1px solid #aaa;background:#eee">Função</th>'
+      + '<th style="padding:5px 4px;border:1px solid #aaa;background:#eee">Status</th></tr></thead>'
+      + '<tbody>' + linhas + '</tbody></table>' : '')
+    + '<div style="margin-top:30px;display:flex;justify-content:space-between">'
+    + '<div style="text-align:center;border-top:1px solid #333;padding-top:4px;width:200px">Técnico de Segurança</div>'
+    + '<div style="text-align:center;border-top:1px solid #333;padding-top:4px;width:200px">Gestor da Obra</div></div>'
+    + '<div style="margin-top:16px;font-size:12px;color:#777;text-align:center">Gerado pelo sistema QSMS Machine em ' + brData(hojeISO()) + '</div>'
+    + '</div>';
+  imprimirDoc(html);
+}
+
 /* ---------- pendências acumuladas da rotina ---------- */
 const ROT_JANELA = 14;
 const cfgGet = c => { const r = (DB.Config || []).find(x => x.chave === c); return r ? r.valor : ''; };
@@ -7733,10 +7811,46 @@ function obExt(o){
     <div class="card">${l.length ? `<table class="crud"><thead><tr><th>Local</th><th>Classe</th><th>Tipo</th><th>Capac.</th><th>Qtd</th><th>Validade</th><th>Situação</th><th></th></tr></thead><tbody>${l.map(x => `<tr><td><b>${esc(x.local || '—')}</b></td><td>${chip(x.classe || '—', 'info')}</td><td>${esc(x.tipo || '—')}</td><td>${esc(x.capacidade || '—')}</td><td>${esc(x.quantidade || '—')}</td><td>${x.validade ? esc(brData(x.validade)) : '—'}</td><td>${chip(x.situacao || 'OK', x.situacao && x.situacao !== 'OK' ? 'bad' : 'ok')}</td><td>${pode ? `<button class="btn ghost sm" data-act="editar" data-aba="ObraExtintores" data-id="${esc(x.id)}">Editar</button> <button class="btn ghost sm" data-act="excluir" data-aba="ObraExtintores" data-id="${esc(x.id)}">Excluir</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="vazio">Nenhum extintor cadastrado. Use a calculadora para começar.</p>'}</div>`;
 }
 function obCamp(o){
-  const l = (DB.Campanhas || []).filter(x => { const ob = String(x.obras || ''); return ob === 'Todas' || ob === '' || ob.indexOf(o) >= 0; }).sort((a, b) => String(a.dataSugerida).localeCompare(String(b.dataSugerida)));
-  const pode = podeEditar();
-  return `<div class="nota">Campanhas que alcançam esta obra. Marque como <b>Realizada</b> ou <b>Não se aplica</b> conforme a execução.</div>
-    <div class="card">${l.length ? `<table class="crud"><thead><tr><th>Data</th><th>Campanha</th><th>Ação</th><th>Situação</th>${pode ? '<th></th>' : ''}</tr></thead><tbody>${l.slice(0, 60).map(x => `<tr><td>${esc(brData(x.dataSugerida))}</td><td>${esc(String(x.campanha || '').slice(0, 40))}</td><td>${esc(String(x.acao || '').slice(0, 70))}</td><td>${chip(x.status || '—', x.status === 'Realizada' ? 'ok' : x.status === 'Não se aplica' ? '' : x.dataSugerida < hojeISO() && x.status !== 'Realizada' ? 'bad' : 'warn')}</td>${pode ? `<td><button class="btn ghost sm" data-act="camp-st" data-id="${esc(x.id)}" data-st="Realizada" title="Marcar como realizada">✔ Realizada</button> <button class="btn ghost sm" data-act="camp-st" data-id="${esc(x.id)}" data-st="Não se aplica" title="Não se aplica nesta obra">N/A</button></td>` : ''}</tr>`).join('')}</tbody></table>` : '<p class="vazio">Nenhuma campanha para esta obra.</p>'}</div>`;
+  var l = (DB.Campanhas || []).filter(function(x){ var ob = String(x.obras || ''); return ob === 'Todas' || ob === '' || ob.indexOf(o) >= 0; }).sort(function(a, b){ return String(a.dataSugerida).localeCompare(String(b.dataSugerida)); });
+  var pode = podeEditar(), hoje = hojeISO();
+  var pend = l.filter(function(x){ return x.status !== 'Realizada' && x.status !== 'Não se aplica' && x.status !== 'Cancelada'; });
+  var feitas = l.filter(function(x){ return x.status === 'Realizada' || x.status === 'Não se aplica' || x.status === 'Cancelada'; });
+  var atr = pend.filter(function(x){ return x.dataSugerida < hoje; }).length;
+  function campCard(x){
+    var venc = x.dataSugerida < hoje && x.status !== 'Realizada' && x.status !== 'Não se aplica' && x.status !== 'Cancelada';
+    var corBorda = x.status === 'Realizada' ? 'var(--ok)' : x.status === 'Não se aplica' || x.status === 'Cancelada' ? 'var(--bd)' : venc ? 'var(--bad)' : 'var(--warn)';
+    var feito = x.status === 'Realizada' || x.status === 'Não se aplica' || x.status === 'Cancelada';
+    return '<div class="card" style="border-left:4px solid ' + corBorda + ';margin-bottom:10px;' + (feito ? 'opacity:.7' : '') + '">'
+      + '<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap">'
+      + '<div style="flex:1;min-width:200px">'
+      + '<div style="display:flex;align-items:center;gap:8px;margin-bottom:4px">'
+      + chip(x.status || 'Planejada', x.status === 'Realizada' ? 'ok' : x.status === 'Não se aplica' || x.status === 'Cancelada' ? '' : venc ? 'bad' : 'warn')
+      + (venc ? ' <span style="font-size:.78rem;color:var(--bad);font-weight:600">⚠ ATRASADA</span>' : '')
+      + '</div>'
+      + '<h3 style="margin:0 0 2px">' + esc(x.campanha) + '</h3>'
+      + '<p style="margin:0 0 4px;color:var(--mut);font-size:.85rem">📅 ' + esc(brData(x.dataSugerida)) + (x.dataRealizada ? ' → feita em ' + esc(brData(x.dataRealizada)) : '') + '</p>'
+      + '<p style="margin:0 0 4px"><b>Ação:</b> ' + esc(x.acao || '—') + '</p>'
+      + (x.responsavel ? '<p style="margin:0 0 4px;font-size:.85rem">👤 Responsável: <b>' + esc(x.responsavel) + '</b></p>' : '')
+      + (x.publico ? '<p style="margin:0;font-size:.85rem">👥 Público: ' + esc(x.publico) + '</p>' : '')
+      + (x.obs ? '<p style="margin:4px 0 0;font-size:.85rem;color:var(--mut)">📝 ' + esc(x.obs) + '</p>' : '')
+      + '</div>'
+      + (pode ? '<div style="display:flex;flex-direction:column;gap:6px;min-width:140px">'
+        + (feito ? ''
+          : '<button class="btn sm" style="background:var(--ok);color:#fff;white-space:nowrap" data-act="camp-st" data-id="' + esc(x.id) + '" data-st="Realizada">✔ Realizada</button>'
+          + '<button class="btn ghost sm" style="white-space:nowrap" data-act="camp-st" data-id="' + esc(x.id) + '" data-st="Em andamento">⏳ Em andamento</button>'
+          + '<button class="btn ghost sm" style="white-space:nowrap;color:var(--mut)" data-act="camp-st" data-id="' + esc(x.id) + '" data-st="Não se aplica">— Não se aplica</button>')
+        + (feito ? '<button class="btn ghost sm" style="white-space:nowrap" data-act="camp-st" data-id="' + esc(x.id) + '" data-st="Planejada">↩ Reabrir</button>' : '')
+        + '<button class="btn ghost sm" style="white-space:nowrap" data-act="camp-doc" data-id="' + esc(x.id) + '" data-o="' + esc(o) + '">📄 Lista de presença</button>'
+        + '<button class="btn ghost sm" style="white-space:nowrap" data-act="camp-cert" data-id="' + esc(x.id) + '" data-o="' + esc(o) + '">📋 Certificado</button>'
+        + '<button class="btn ghost sm" style="white-space:nowrap" data-act="editar" data-aba="Campanhas" data-id="' + esc(x.id) + '">✏️ Editar</button>'
+      + '</div>' : '')
+      + '</div></div>';
+  }
+  return '<div class="nota">Campanhas que alcançam esta obra. Use os botões para marcar <b>Realizada</b>, <b>Em andamento</b> ou <b>Não se aplica</b>. Gere a <b>lista de presença</b> ou o <b>certificado</b> direto de cada campanha.</div>'
+    + '<div class="grid" style="margin-bottom:14px">' + kpi('Total', l.length, 'campanhas neste ano') + kpi('Realizadas', feitas.filter(function(x){ return x.status === 'Realizada'; }).length, 'concluídas', 'ok') + kpi('Pendentes', pend.length, atr ? atr + ' atrasada(s)' : 'dentro do prazo', atr ? 'bad' : 'warn') + '</div>'
+    + (pend.length ? '<h3>Pendentes / Em andamento</h3>' + pend.map(campCard).join('') : '')
+    + (feitas.length ? '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;margin-bottom:8px">Concluídas / Não se aplica (' + feitas.length + ')</summary>' + feitas.map(campCard).join('') + '</details>' : '')
+    + (!l.length ? '<p class="vazio">Nenhuma campanha para esta obra.</p>' : '');
 }
 function obDocs(o){
   const docs = (DB.Documentos || []).filter(d => d.obra === o || !d.obra);
@@ -9027,7 +9141,9 @@ document.addEventListener('click', async e => {
     else if(a==='topo-tog'){ TOPO = !(TOPO === true); pintarTopo(); }
     else if(a==='disp-todos'){ const alSis = alertasSistema(selObras(), F.mes || mesISO()); if(alSis._ids) dispensarTodos(alSis._ids); pintarTopo(); toast('Alertas dispensados por hoje. Voltam amanhã se não forem resolvidos.'); }
     else if(a==='ind-edit'){ const oid = el.dataset.id, obra = el.dataset.o, mes = el.dataset.m; if(oid) abrirForm('Indicadores', oid); else abrirForm('Indicadores', null, {mes, obra}); }
-    else if(a==='camp-st'){ const cid = el.dataset.id, st = el.dataset.st; const camp = (DB.Campanhas||[]).find(x=>x.id===cid); if(!camp) return; camp.status = st; await api('salvar',{aba:'Campanhas',linha:camp}); toast('Campanha atualizada: '+st); render(); }
+    else if(a==='camp-st'){ var cid = el.dataset.id, st = el.dataset.st; var camp = (DB.Campanhas||[]).find(function(x){return x.id===cid;}); if(!camp) return; camp.status = st; if(st === 'Realizada') camp.dataRealizada = hojeISO(); else if(st === 'Planejada') camp.dataRealizada = ''; await api('salvar',{aba:'Campanhas',linha:camp}); _SC = {}; toast('Campanha: '+st); render(); }
+    else if(a==='camp-doc'){ campListaPresenca(el.dataset.id, el.dataset.o); }
+    else if(a==='camp-cert'){ campCertificado(el.dataset.id, el.dataset.o); }
     else if(a==='rot-fazer') await rotinaFazer(el);
     else if(a==='lanc-novo') abrirLanc({obra:el.dataset.o, data:el.dataset.d});
     else if(a==='iv'){ IV = el.dataset.s; render(); window.scrollTo(0, 0); }
