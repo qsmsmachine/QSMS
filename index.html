@@ -7848,7 +7848,7 @@ function obCamp(o){
       + '</div>' : '')
       + '</div></div>';
   }
-  var filtroMes = '<div class="toolbar" style="margin-bottom:10px"><label>Mês <select data-actChange="camp-filtro-mes"><option value="">Todos os meses</option>' + meses.map(function(m){ return '<option value="' + m + '"' + (CAMP_MES === m ? ' selected' : '') + '>' + esc(nomeMes(m)) + '</option>'; }).join('') + '</select></label></div>';
+  var filtroMes = '<div class="toolbar" style="margin-bottom:10px"><label>Mês <select data-act-change="camp-filtro-mes"><option value="">Todos os meses</option>' + meses.map(function(m){ return '<option value="' + m + '"' + (CAMP_MES === m ? ' selected' : '') + '>' + esc(nomeMes(m)) + '</option>'; }).join('') + '</select></label></div>';
   return '<div class="nota">Campanhas que alcançam esta obra. Use os botões para marcar <b>Realizada</b>, <b>Em andamento</b> ou <b>Não se aplica</b>. Gere a <b>lista de presença</b> ou o <b>certificado</b> direto de cada campanha.</div>'
     + filtroMes
     + '<div class="grid" style="margin-bottom:14px">' + kpi('Total', l.length, CAMP_MES ? nomeMes(CAMP_MES) : 'campanhas') + kpi('Realizadas', feitas.filter(function(x){ return x.status === 'Realizada'; }).length, 'concluídas', 'ok') + kpi('Pendentes', pend.length, atr ? atr + ' atrasada(s)' : 'dentro do prazo', atr ? 'bad' : 'warn') + '</div>'
