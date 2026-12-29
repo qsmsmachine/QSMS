@@ -7522,6 +7522,7 @@ function vObras(){
       <div class="chips">${tc.total ? chip(tc.total + ' terceiro(s)', 'info') : ''}${als.length ? als.map(a => chipObra(o, a)).join('') : chip('Tudo em dia', 'ok')}</div></div>`;
   }).join('');
   return `<div class="nota">Abra uma obra para fazer a <b>vistoria interna da Machine</b>, registrar <b>acompanhamentos</b>, <b>fotos</b>, <b>extintores</b> e <b>apontamentos ao gestor</b>, e ver num lugar só os <b>terceiros</b>, <b>campanhas</b> e <b>documentos</b> daquela obra. Use <b>Corporativo</b> para os Funcionários Machine e o que não é de uma obra.</div>
+    <div class="toolbar"><button class="btn ghost" data-act="baixar-alertas-obras">📥 Baixar pendências de todas as obras</button></div>
     <div class="grid cards">${verCorp ? corpCard : ''}${cards || (verCorp ? '' : '<p class="vazio">Nenhuma obra liberada para o seu acesso.</p>')}</div>`;
 }
 function vObraFicha(o){
@@ -7559,6 +7560,93 @@ function alertasObra(o){
   return out;
 }
 const chipObra = (o, a) => `<span class="chip ${a.cls} lk-chip" data-act="obra-abrir" data-o="${esc(o)}" data-t="${a.tab}">${esc(a.txt)}</span>`;
+function baixarAlertasObras(){
+  var csv = 'Obra;Gestor;Categoria;Prioridade;Status;Quem/Item;Descrição do problema;Motivo/Justificativa;Local;Responsável pela resolução;Prazo/Vencimento;Dias em atraso\n';
+  var q = function(v){ return '"' + String(v || '').replace(/"/g, '""') + '"'; };
+  var hj = hojeISO();
+  var diasAtr = function(dt){ if(!dt || dt >= hj) return ''; return diasEntre(dt, hj); };
+  var obras = obrasNomes().filter(function(o){ return !ehCorp(o) && podeVerObra(o); });
+  obras.forEach(function(o){
+    var g = (DB.Obras || []).find(function(x){ return x.nome === o; }) || {};
+    var gn = gestorDaObra(g) || '—';
+
+    /* ── inspeções de campo em aberto ── */
+    inspAbertos().filter(function(x){ return x.obra === o; }).forEach(function(x){
+      var pri = x.risco || 'Médio';
+      var desc = x.achado || x.descricao || '';
+      var motivo = x.porque || 'Desvio identificado em inspeção de campo, pendente de ação corretiva';
+      var local = x.local || '';
+      var resp = x.responsavel || '';
+      var venc = inspVencido(x);
+      csv += [q(o), q(gn), q('Inspeção de campo — desvio em aberto'), q(pri), q(venc ? 'Prazo vencido' : (x.status || 'Em aberto')), q(x.tipo || 'Item de inspeção'), q(desc), q(motivo), q(local), q(resp), q(brData(x.prazo)), q(diasAtr(x.prazo))].join(';') + '\n';
+    });
+
+    /* ── terceiros reprovados ── */
+    DB.Terceiros.filter(function(t){ return t.obra === o && t.situacaoObra !== 'Desmobilizado' && t.status === 'Reprovado'; }).forEach(function(t){
+      var docsPend = DB.TercDocs.filter(function(d){ return d.trabId === t.id && (d.status === 'Pendente' || d.status === 'Reprovado' || d.status === 'Vencido'); });
+      var listaD = docsPend.map(function(d){ return d.doc + ' (' + (d.status || 'pendente') + ')'; }).join(', ') || 'Documentação não conforme';
+      csv += [q(o), q(gn), q('Terceiro reprovado — NÃO pode trabalhar'), q('Crítica'), q('Reprovado'), q(t.nome), q('Função: ' + (t.funcao || '—') + ' | Empresa: ' + (t.empresa || '—')), q('Documentos faltantes/reprovados: ' + listaD), q(o), q(t.empresa || gn), q(''), q('')].join(';') + '\n';
+    });
+
+    /* ── terceiros aguardando liberação ── */
+    DB.Terceiros.filter(function(t){ return t.obra === o && t.situacaoObra !== 'Desmobilizado' && t.status !== 'Aprovado' && t.status !== 'Aprovado com ressalva' && t.status !== 'Reprovado'; }).forEach(function(t){
+      var docsPend = DB.TercDocs.filter(function(d){ return d.trabId === t.id && d.status !== 'Aprovado'; });
+      var listaD = docsPend.map(function(d){ return d.doc + ' (' + (d.status || 'pendente') + ')'; }).join(', ') || 'Aguardando análise';
+      csv += [q(o), q(gn), q('Terceiro aguardando liberação'), q('Alta'), q(t.status || 'Aguardando'), q(t.nome), q('Função: ' + (t.funcao || '—') + ' | Empresa: ' + (t.empresa || '—')), q('Documentos pendentes: ' + listaD), q(o), q(t.empresa || gn), q(''), q('')].join(';') + '\n';
+    });
+
+    /* ── docs de terceiros vencidos ── */
+    DB.TercDocs.filter(function(x){ var t = DB.Terceiros.find(function(tt){ return tt.id === x.trabId; }); return t && t.obra === o && t.situacaoObra !== 'Desmobilizado' && x.validade && x.validade < hj; }).forEach(function(x){
+      var t = DB.Terceiros.find(function(tt){ return tt.id === x.trabId; });
+      csv += [q(o), q(gn), q('Documento de terceiro vencido'), q('Alta'), q('Vencido'), q(x.doc), q('Trabalhador: ' + (t ? t.nome : '—') + ' | Empresa: ' + (t ? t.empresa || '—' : '—') + ' | Função: ' + (t ? t.funcao || '—' : '—')), q('Documento vencido desde ' + brData(x.validade) + '. Necessário renovação para manter regularidade na obra.'), q(o), q(t ? t.empresa || '' : ''), q(brData(x.validade)), q(diasAtr(x.validade))].join(';') + '\n';
+    });
+
+    /* ── empresas com documentação incompleta ── */
+    DB.Empresas.filter(function(e){ return e.obra === o && e.status !== 'Desligada'; }).forEach(function(e){
+      var docs = DB.DocsEmpresa.filter(function(d){ return d.empresaId === e.id; });
+      var pend = docs.filter(function(d){ return d.status === 'Pendente' || d.status === 'Reprovado' || (d.validade && d.validade < hj); });
+      if(pend.length) pend.forEach(function(d){
+        var sit = d.validade && d.validade < hj ? 'Vencido' : d.status;
+        csv += [q(o), q(gn), q('Documento de empresa ' + (sit === 'Vencido' ? 'vencido' : 'incompleto')), q('Alta'), q(sit), q(d.doc), q('Empresa: ' + e.nome + ' | CNPJ: ' + (e.cnpj || '—')), q(sit === 'Vencido' ? 'Documento vencido desde ' + brData(d.validade) + '. Empresa irregular.' : sit === 'Reprovado' ? 'Documento reprovado. Necessário reenvio pelo portal.' : 'Documento pendente de envio. Empresa irregular até regularização.'), q(o), q(e.nome), q(brData(d.validade)), q(diasAtr(d.validade))].join(';') + '\n';
+      });
+    });
+
+    /* ── treinamentos de terceiros vencidos ── */
+    DB.Treinamentos.filter(function(x){ return x.obra === o && trSt(x) === 'Vencido'; }).forEach(function(x){
+      csv += [q(o), q(gn), q('Treinamento/certificado vencido'), q('Alta'), q('Vencido'), q(x.tipo), q('Colaborador: ' + (x.colaborador || '—') + ' | Empresa: ' + (x.empresa || '—')), q('Treinamento "' + (x.tipo || '') + '" vencido desde ' + brData(x.vencimento) + '. Colaborador não pode exercer atividade sem reciclagem.'), q(o), q(x.empresa || x.colaborador || ''), q(brData(x.vencimento)), q(diasAtr(x.vencimento))].join(';') + '\n';
+    });
+
+    /* ── funcionários Machine com ASO vencido ── */
+    DB.Funcionarios.filter(function(x){ return x.status === 'Ativo' && funcPertenceObra(x, o) && asoSt(x) === 'Vencido'; }).forEach(function(x){
+      csv += [q(o), q(gn), q('ASO de funcionário Machine vencido'), q('Crítica'), q('Vencido'), q('ASO — ' + (x.nome || '')), q('Cargo: ' + (x.cargo || '—') + ' | Função: ' + (x.funcao || '—')), q('ASO vencido desde ' + brData(x.asoVenc) + '. Funcionário irregular conforme NR-07. Encaminhar para exame periódico imediatamente.'), q(o), q('Medicina do Trabalho'), q(brData(x.asoVenc)), q(diasAtr(x.asoVenc))].join(';') + '\n';
+    });
+
+    /* ── ações 5W2H com prazo vencido ── */
+    desvios().filter(function(d){ return d.obra === o && d.status !== 'Concluído' && d.when && d.when < hj; }).forEach(function(d){
+      csv += [q(o), q(gn), q('Ação 5W2H com prazo vencido'), q(d.prioridade || 'Média'), q(d.status || 'Aberto'), q(d.what || 'Ação corretiva'), q('O quê: ' + (d.what || '—') + ' | Por quê: ' + (d.why || '—') + ' | Onde: ' + (d.where || '—')), q('Ação corretiva originada de inspeção de campo. Prazo vencido em ' + brData(d.when) + '. Verificar andamento com responsável.'), q(d.where || o), q(d.who || ''), q(brData(d.when)), q(diasAtr(d.when))].join(';') + '\n';
+    });
+
+    /* ── acompanhamentos vencidos ── */
+    DB.Pendencias.filter(function(x){ return x.obra === o && pendVenc(x); }).forEach(function(x){
+      csv += [q(o), q(gn), q('Acompanhamento/pendência vencido'), q('Alta'), q(x.status || 'Em aberto'), q(x.titulo || 'Pendência'), q('Descrição: ' + (x.descricao || x.titulo || '—')), q('Acompanhamento com prazo vencido em ' + brData(x.prazo) + '. Necessário resolução urgente.'), q(o), q(x.responsavel || ''), q(brData(x.prazo)), q(diasAtr(x.prazo))].join(';') + '\n';
+    });
+
+    /* ── apontamentos ao gestor em aberto ── */
+    (DB.ObraApont || []).filter(function(x){ return x.obra === o && x.status !== 'Resolvido'; }).forEach(function(x){
+      csv += [q(o), q(gn), q('Apontamento ao gestor em aberto'), q('Média'), q(x.status || 'Em aberto'), q(x.assunto || x.titulo || 'Apontamento'), q('Descrição: ' + (x.descricao || x.assunto || '—')), q('Apontamento registrado em ' + brData(x.data) + '. Aguardando posicionamento do gestor da obra.'), q(o), q(gn), q(brData(x.prazo)), q(diasAtr(x.prazo))].join(';') + '\n';
+    });
+
+    /* ── extintores a regularizar ── */
+    (DB.ObraExtintores || []).filter(function(x){ return x.obra === o && x.situacao && x.situacao !== 'OK'; }).forEach(function(x){
+      csv += [q(o), q(gn), q('Extintor irregular'), q('Alta'), q(x.situacao), q(x.tipo + ' — ' + (x.identificacao || '')), q('Local: ' + (x.local || '—') + ' | Capacidade: ' + (x.capacidade || '—')), q('Extintor com situação "' + x.situacao + '". Necessário regularizar conforme NR-23. Validade: ' + brData(x.validade) + '.'), q(x.local || o), q(gn), q(brData(x.validade)), q(diasAtr(x.validade))].join(';') + '\n';
+    });
+  });
+  if(csv.split('\n').length <= 2){ toast('Nenhuma pendência encontrada.'); return; }
+  var blob = new Blob(['\uFEFF' + csv], {type:'text/csv;charset=utf-8'});
+  var a = document.createElement('a'); a.href = URL.createObjectURL(blob);
+  a.download = 'Pendencias_Obras_' + hojeISO() + '.csv'; a.click();
+  toast('Relatório de pendências baixado com descrições completas.');
+}
 function obResumo(o){
   const mes = F.mes || mesISO(), s = statsObra(o, mes), tc = terc([o]);
   const insAll = (DB.InspCampo || []).filter(x => x.obra === o && !semAcaoItem(x));
@@ -8969,6 +9057,7 @@ document.addEventListener('click', async e => {
     else if(a==='trat-nova') tratForm(el.dataset.og, el.dataset.id, el.dataset.o, el.dataset.p);
     else if(a==='rel-exec') relatorioExec();
     else if(a==='rel-fechar'){ const c = $('#relprint'); c.classList.add('hidden'); c.innerHTML = ''; document.body.classList.remove('print-rel'); }
+    else if(a==='baixar-alertas-obras'){ baixarAlertasObras(); }
     else if(a==='obra-voltar'){ OBV.obra = null; render(); window.scrollTo(0,0); }
     else if(a==='obra-tab'){ OBV.tab = el.dataset.t; render(); window.scrollTo(0,0); }
     else if(a==='ma-foto-up') maFotoUpload(el.dataset.o, el.dataset.m, el.dataset.campo, el.dataset.slot);
