@@ -1881,7 +1881,7 @@ function vFicha(){
   return `<a class="back" data-act="ficha-voltar" style="cursor:pointer">← Voltar à lista</a>
   <h2 style="margin-top:4px;font-size:1.3rem;text-transform:none;letter-spacing:0;border:0">${esc(f.nome)}</h2>
   <p class="cont" style="margin:0 0 12px">${esc(f.funcao || 'Função não informada')} • ${obrasDoFunc(f).map(function(x){ return esc(x); }).join(', ') || 'Sem obra'}${f.centroCusto ? ' • C.Custo: ' + esc(f.centroCusto) : ''} • Matrícula ${esc(f.matricula || '—')} • Admissão ${esc(brData(f.admissao) || '—')}${f.desligamento ? ' • Desligamento ' + esc(brData(f.desligamento)) : ''} • ${chip(f.status, f.status === 'Ativo' ? 'ok' : 'warn')} ${chip(f.vinculo || 'CLT', f.vinculo === 'PJ/MEI' ? 'info' : '')}${f.tamanhos ? ' • ' + esc(f.tamanhos) : ''}${obrasDoGestor(f.id).length ? ' • ' + chip('Gestor de ' + obrasDoGestor(f.id).map(function(o){ return o.nome; }).join(', '), 'info') : ''}</p>
-  <div class="toolbar">${pode ? `<button class="btn" data-act="treino-abrir" data-id="${esc(f.id)}">Aplicar treinamentos e gerar certificados</button><button class="btn" data-act="os-abrir" data-id="${esc(f.id)}">Gerar Ordem de Serviço</button><button class="btn ghost" data-act="editar" data-aba="Funcionarios" data-id="${esc(f.id)}">Editar cadastro</button>${f.status !== 'Desligado' ? `<button class="btn ghost" data-act="func-desligar" data-id="${esc(f.id)}" style="color:var(--bad)">Desligar colaborador</button>` : `<button class="btn ghost" data-act="func-reativar" data-id="${esc(f.id)}" style="color:var(--ok)">Reativar colaborador</button>`}` : ''}</div>
+  <div class="toolbar">${pode ? `<button class="btn" data-act="treino-abrir" data-id="${esc(f.id)}">Aplicar treinamentos e gerar certificados</button><button class="btn" data-act="os-abrir" data-id="${esc(f.id)}">Gerar Ordem de Serviço</button><button class="btn ghost" data-act="editar" data-aba="Funcionarios" data-id="${esc(f.id)}">Editar cadastro</button>${f.status !== 'Desligado' ? `<button class="btn ghost" data-act="func-desligar" data-id="${esc(f.id)}" style="color:var(--bad)">Desligar colaborador</button>` : `<button class="btn ghost" data-act="func-reativar" data-id="${esc(f.id)}" style="color:var(--ok)">Reativar colaborador</button>`}${OBV.obra && String(f.obrasExtra || '').indexOf(OBV.obra) >= 0 ? `<button class="btn ghost" data-act="func-desvincular" data-id="${esc(f.id)}" data-o="${esc(OBV.obra)}" style="color:var(--mut)">Desvincular desta obra</button>` : ''}` : ''}</div>
   <div class="grid">
     ${kpi('ASO', aso, f.asoVenc ? 'Vence em ' + brData(f.asoVenc) : 'Informe a data no cadastro', corAso(aso))}
     ${kpi('Treinamentos vencidos', trV, r.tr.length + ' lançado(s)', trV ? 'bad' : 'ok')}
@@ -7839,7 +7839,15 @@ function obResumo(o){
 }
 function obVist(o){ IF.obra = o; return `<div class="obra-embed">${vInsp()}</div>`; }
 function obTercFull(o){ TF.obra = o; F.obra = o; return `<div class="obra-embed">${vTerc()}</div>`; }
-function obFunc(o){ FF.obra = ehCorp(o) ? '' : o; return vFunc(); }   // pré-filtra pela obra; Corporativo mostra todos
+function obFunc(o){
+  FF.obra = ehCorp(o) ? '' : o;
+  var pode = podeEditar(), corp = ehCorp(o);
+  var vincBtn = '';
+  if(pode && !corp){
+    vincBtn = '<div class="toolbar" style="margin-bottom:10px"><button class="btn" data-act="func-vincular-obra" data-o="' + esc(o) + '">+ Vincular colaborador a esta obra</button></div>';
+  }
+  return vincBtn + vFunc();
+}
 function obFotos(o){
   const pode = podeMod('ObraFotos');
   // Fotos próprias da aba
@@ -9105,6 +9113,44 @@ document.addEventListener('click', async e => {
     else if(a==='baixar') await abrirArq(id);
     else if(a==='ficha'){ FICHA = id; render(); window.scrollTo(0,0); }
     else if(a==='ficha-voltar'){ FICHA = ''; render(); window.scrollTo(0,0); }
+    else if(a==='func-vincular-obra'){
+      var _vo = el.dataset.o;
+      var _jaVinc = {}; DB.Funcionarios.filter(function(f){ return f.status === 'Ativo' && funcPertenceObra(f, _vo); }).forEach(function(f){ _jaVinc[f.id] = 1; });
+      var _disp = DB.Funcionarios.filter(function(f){ return f.status === 'Ativo' && !_jaVinc[f.id]; }).sort(function(a, b){ return a.nome.localeCompare(b.nome); });
+      if(!_disp.length){ toast('Todos os colaboradores ativos já estão vinculados a esta obra.'); return; }
+      var _chks = _disp.map(function(f){ return '<label class="chk"><input type="checkbox" name="fvinc_chk" value="' + esc(f.id) + '"> ' + esc(f.nome) + ' <small class="cont">(' + esc(f.funcao || '—') + ' — ' + esc(f.obra || 'sem obra') + ')</small></label>'; }).join('');
+      modal('<div class="box wide-box"><h2>Vincular colaboradores a ' + esc(_vo) + '</h2>'
+        + '<p class="cont">Marque os colaboradores que atuam nesta obra. Eles continuam cadastrados na obra principal e passam a aparecer também nesta.</p>'
+        + '<div style="margin:12px 0"><input type="text" id="fvinc-q" placeholder="Buscar colaborador…" style="width:100%;margin-bottom:8px" oninput="var q=this.value.toLowerCase();this.parentElement.querySelectorAll(\'label.chk\').forEach(function(l){l.style.display=l.textContent.toLowerCase().indexOf(q)>=0?\'\':\'none\';})"></div>'
+        + '<div class="chkgrid" style="max-height:350px;overflow-y:auto">' + _chks + '</div>'
+        + '<div class="toolbar" style="margin-top:16px"><button class="btn" data-act="func-vincular-ok" data-o="' + esc(_vo) + '">Vincular selecionados</button> <button class="btn ghost" onclick="fechar()">Cancelar</button></div></div>');
+    }
+    else if(a==='func-vincular-ok'){
+      var _voOk = el.dataset.o;
+      var _sels = [...document.querySelectorAll('input[name="fvinc_chk"]:checked')].map(function(i){ return i.value; });
+      if(!_sels.length){ toast('Selecione ao menos um colaborador.'); return; }
+      toast('Vinculando ' + _sels.length + ' colaborador(es)…');
+      for(var _vi = 0; _vi < _sels.length; _vi++){
+        var _fv = funcDe(_sels[_vi]); if(!_fv) continue;
+        var _extras = String(_fv.obrasExtra || '').split(/[;,]/).map(function(x){ return x.trim(); }).filter(Boolean);
+        if(_extras.indexOf(_voOk) < 0 && _fv.obra !== _voOk){
+          _extras.push(_voOk);
+          _fv.obrasExtra = _extras.join('; ');
+          await api('salvar', {aba:'Funcionarios', linha:_fv});
+        }
+      }
+      _SC = {}; fechar(); toast(_sels.length + ' colaborador(es) vinculado(s) a ' + _voOk + '.'); render();
+    }
+    else if(a==='func-desvincular'){
+      var _fdv = funcDe(id); if(!_fdv) return;
+      var _dvO = el.dataset.o;
+      if(!confirm('Desvincular "' + _fdv.nome + '" da obra "' + _dvO + '"? Ele continuará cadastrado na obra principal.')) return;
+      var _dvArr = String(_fdv.obrasExtra || '').split(/[;,]/).map(function(x){ return x.trim(); }).filter(function(x){ return x && x !== _dvO; });
+      _fdv.obrasExtra = _dvArr.join('; ');
+      toast('Desvinculando…');
+      await api('salvar', {aba:'Funcionarios', linha:_fdv}); _SC = {};
+      toast(_fdv.nome + ' desvinculado de ' + _dvO + '.'); render();
+    }
     else if(a==='func-desligar'){
       var _fd = funcDe(id); if(!_fd) return;
       modal('<h2>Desligar colaborador</h2><p>Colaborador: <b>' + esc(_fd.nome) + '</b></p><label><span>Data de desligamento</span><input type="date" id="fd-data" value="' + hojeISO() + '"></label><div class="toolbar" style="margin-top:16px"><button class="btn" data-act="func-desligar-ok" data-id="' + esc(id) + '">Confirmar desligamento</button> <button class="btn ghost" onclick="fechar()">Cancelar</button></div>');
