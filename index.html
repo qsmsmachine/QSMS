@@ -6637,7 +6637,7 @@ function docsRecebSecao(e){
 }
 
 /* ========================= PAINEL DE OBRAS (vistoria interna da Machine) ========================= */
-let OBV = {obra:null, tab:'resumo'}, EXT_SUG = [];
+let OBV = {obra:null, tab:'resumo'}, EXT_SUG = [], CAMP_MES = '';
 MOD.ObraFotos = {nome:'Fotos de acompanhamento', sing:'foto', semFiltro:1,
   campos:[{k:'data',l:'Data',t:'date',req:1}, OBRA, {k:'titulo',l:'Título / local',t:'text',req:1},
     {k:'categoria',l:'Categoria',t:'select',opts:['Canteiro','Melhoria','Padrão Machine','Não conformidade','Evolução','Outro']},
@@ -7811,7 +7811,9 @@ function obExt(o){
     <div class="card">${l.length ? `<table class="crud"><thead><tr><th>Local</th><th>Classe</th><th>Tipo</th><th>Capac.</th><th>Qtd</th><th>Validade</th><th>Situação</th><th></th></tr></thead><tbody>${l.map(x => `<tr><td><b>${esc(x.local || '—')}</b></td><td>${chip(x.classe || '—', 'info')}</td><td>${esc(x.tipo || '—')}</td><td>${esc(x.capacidade || '—')}</td><td>${esc(x.quantidade || '—')}</td><td>${x.validade ? esc(brData(x.validade)) : '—'}</td><td>${chip(x.situacao || 'OK', x.situacao && x.situacao !== 'OK' ? 'bad' : 'ok')}</td><td>${pode ? `<button class="btn ghost sm" data-act="editar" data-aba="ObraExtintores" data-id="${esc(x.id)}">Editar</button> <button class="btn ghost sm" data-act="excluir" data-aba="ObraExtintores" data-id="${esc(x.id)}">Excluir</button>` : ''}</td></tr>`).join('')}</tbody></table>` : '<p class="vazio">Nenhum extintor cadastrado. Use a calculadora para começar.</p>'}</div>`;
 }
 function obCamp(o){
-  var l = (DB.Campanhas || []).filter(function(x){ var ob = String(x.obras || ''); return ob === 'Todas' || ob === '' || ob.indexOf(o) >= 0; }).sort(function(a, b){ return String(a.dataSugerida).localeCompare(String(b.dataSugerida)); });
+  var todos = (DB.Campanhas || []).filter(function(x){ var ob = String(x.obras || ''); return ob === 'Todas' || ob === '' || ob.indexOf(o) >= 0; }).sort(function(a, b){ return String(a.dataSugerida).localeCompare(String(b.dataSugerida)); });
+  var meses = [...new Set(todos.map(function(x){ return String(x.mes || x.dataSugerida || '').slice(0,7); }).filter(Boolean))].sort();
+  var l = CAMP_MES ? todos.filter(function(x){ return String(x.mes || x.dataSugerida || '').slice(0,7) === CAMP_MES; }) : todos;
   var pode = podeEditar(), hoje = hojeISO();
   var pend = l.filter(function(x){ return x.status !== 'Realizada' && x.status !== 'Não se aplica' && x.status !== 'Cancelada'; });
   var feitas = l.filter(function(x){ return x.status === 'Realizada' || x.status === 'Não se aplica' || x.status === 'Cancelada'; });
@@ -7846,8 +7848,10 @@ function obCamp(o){
       + '</div>' : '')
       + '</div></div>';
   }
+  var filtroMes = '<div class="toolbar" style="margin-bottom:10px"><label>Mês <select data-actChange="camp-filtro-mes"><option value="">Todos os meses</option>' + meses.map(function(m){ return '<option value="' + m + '"' + (CAMP_MES === m ? ' selected' : '') + '>' + esc(nomeMes(m)) + '</option>'; }).join('') + '</select></label></div>';
   return '<div class="nota">Campanhas que alcançam esta obra. Use os botões para marcar <b>Realizada</b>, <b>Em andamento</b> ou <b>Não se aplica</b>. Gere a <b>lista de presença</b> ou o <b>certificado</b> direto de cada campanha.</div>'
-    + '<div class="grid" style="margin-bottom:14px">' + kpi('Total', l.length, 'campanhas neste ano') + kpi('Realizadas', feitas.filter(function(x){ return x.status === 'Realizada'; }).length, 'concluídas', 'ok') + kpi('Pendentes', pend.length, atr ? atr + ' atrasada(s)' : 'dentro do prazo', atr ? 'bad' : 'warn') + '</div>'
+    + filtroMes
+    + '<div class="grid" style="margin-bottom:14px">' + kpi('Total', l.length, CAMP_MES ? nomeMes(CAMP_MES) : 'campanhas') + kpi('Realizadas', feitas.filter(function(x){ return x.status === 'Realizada'; }).length, 'concluídas', 'ok') + kpi('Pendentes', pend.length, atr ? atr + ' atrasada(s)' : 'dentro do prazo', atr ? 'bad' : 'warn') + '</div>'
     + (pend.length ? '<h3>Pendentes / Em andamento</h3>' + pend.map(campCard).join('') : '')
     + (feitas.length ? '<details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600;margin-bottom:8px">Concluídas / Não se aplica (' + feitas.length + ')</summary>' + feitas.map(campCard).join('') + '</details>' : '')
     + (!l.length ? '<p class="vazio">Nenhuma campanha para esta obra.</p>' : '');
@@ -9636,6 +9640,7 @@ function setF(t){
 }
 document.addEventListener('change', e => {
   if(e.target.dataset && e.target.dataset.actChange === 'docm-mes-filtro'){ DOCM_MES_FILTRO = e.target.value; render(); return; }
+  if(e.target.dataset && e.target.dataset.actChange === 'camp-filtro-mes'){ CAMP_MES = e.target.value; render(); return; }
   if(e.target.id === 'ma-mes'){ MA_MES = e.target.value; render(); return; }
   if(change22(e)) return;
   if(e.target.dataset && e.target.dataset.qs !== undefined){ qrMotivo(e.target); return; }
